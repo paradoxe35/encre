@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/paradoxe35/encre/internal/testhome"
@@ -173,5 +174,25 @@ func TestAKeyFileAnotherCopyMadeIsUsed(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(utils.AppHomeDir(secretKeyFile)); string(got) != string(theirs) {
 		t.Fatal("creating the key replaced the one another copy made")
+	}
+}
+
+// Re-entering a key cannot help while the key file itself is the trouble, so that is said instead.
+func TestAKeyFileThatCannotBeUsedIsNamed(t *testing.T) {
+	testhome.Use(t)
+	if err := KeyFileProblem(); err != nil {
+		t.Fatalf("no key file yet reported %v", err)
+	}
+	if _, err := EncryptAPIKey("sk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := KeyFileProblem(); err != nil {
+		t.Fatalf("a good key file reported %v", err)
+	}
+	if err := os.WriteFile(utils.AppHomeDir(secretKeyFile), []byte("short"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := KeyFileProblem(); err == nil || !strings.Contains(err.Error(), secretKeyFile) {
+		t.Fatalf("a broken key file reported %v", err)
 	}
 }

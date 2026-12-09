@@ -279,11 +279,17 @@ func (w *MainWindow) providerUnderTest(provider string, settings config.Provider
 
 const unreadableKeyHint = "The saved key can't be read on this computer. Enter it again."
 
+// unreadableKeyFileHint says re-entering would not help: the key file itself cannot be read.
+const unreadableKeyFileHint = "Encre's key file can't be read. Fix ~/.encre/secret.key and restart."
+
 func apiKeyPlaceholder(unreadable bool, placeholder string) string {
-	if unreadable {
-		return unreadableKeyHint
+	if !unreadable {
+		return placeholder
 	}
-	return placeholder
+	if config.KeyFileProblem() != nil {
+		return unreadableKeyFileHint
+	}
+	return unreadableKeyHint
 }
 
 func (w *MainWindow) setAPIKeyUnreadable(unreadable bool) {

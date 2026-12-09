@@ -98,6 +98,16 @@ func createSecretKey(path string, key []byte) ([]byte, error) {
 	return key, nil
 }
 
+// KeyFileProblem is why a key file that is there cannot be used, or nil: then keys only need
+// entering again when they were sealed on another computer.
+func KeyFileProblem() error {
+	path := utils.AppHomeDir(secretKeyFile)
+	if _, err := readSecretKey(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s cannot be read (%w); fix it and restart Encre, and the saved keys come back", path, err)
+	}
+	return nil
+}
+
 func readSecretKey(path string) ([]byte, error) {
 	key, err := os.ReadFile(path)
 	if err != nil {

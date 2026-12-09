@@ -106,6 +106,9 @@ func (p *Processor) initializeProviders() error {
 func (p *Processor) buildProvider(cfg *config.Config, name string) (ai.Provider, error) {
 	apiKey, err := cfg.GetAPIKey(name)
 	if err != nil {
+		if problem := config.KeyFileProblem(); problem != nil {
+			return nil, problem
+		}
 		return nil, fmt.Errorf("the saved API key for %s can't be read on this computer; enter it again in Settings", name)
 	}
 
