@@ -88,6 +88,22 @@ void encre_overlay_panel(uintptr_t window, int x, int y, int width, int height, 
     }
 }
 
+// Rounds and glazes an app window in place, as encre_overlay_panel does a panel.
+void encre_overlay_frame(uintptr_t window, int radius, int glass) {
+    @autoreleasepool {
+        NSWindow* w = (__bridge NSWindow*)(void*)window;
+        [w setOpaque:NO];
+        [w setBackgroundColor:[NSColor clearColor]];
+        NSView* view = [w contentView];
+        [view setWantsLayer:YES];
+        [[view layer] setCornerRadius:radius];
+        [[view layer] setMasksToBounds:YES];
+        encre_overlay_blur(w, glass ? 24 : 0);
+        [w setHasShadow:YES];
+        [w invalidateShadow];
+    }
+}
+
 static int focused_window_centre(int* x, int* y) {
     AXUIElementRef system = AXUIElementCreateSystemWide();
     AXUIElementRef app = NULL;
