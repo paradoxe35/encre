@@ -463,6 +463,7 @@ func (a *Application) monitorPermissions(ctx context.Context, previous permissio
 
 // Safe to call from any goroutine; the instance handover relies on that.
 func (a *Application) ShowWindow() {
+	logger.Info("showtrace: show requested")
 	fyne.Do(a.mainWindow.ShowWindow)
 }
 
