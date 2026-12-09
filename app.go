@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -465,30 +463,7 @@ func (a *Application) monitorPermissions(ctx context.Context, previous permissio
 
 // Safe to call from any goroutine; the instance handover relies on that.
 func (a *Application) ShowWindow() {
-	logger.Info("showtrace: show requested")
-	ran := make(chan struct{})
-	go func() {
-		select {
-		case <-ran:
-		case <-time.After(3 * time.Second):
-			for i := 0; i < 20; i++ {
-				buf := make([]byte, 1<<20)
-				n := runtime.Stack(buf, true)
-				stack := string(buf[:n])
-				if end := strings.Index(stack, "\n\ngoroutine "); end > 0 {
-					stack = stack[:end]
-				}
-				logger.Error("showtrace: show still not run", "try", i, "main", stack)
-				select {
-				case <-ran:
-					logger.Info("showtrace: show ran late", "try", i)
-					return
-				case <-time.After(3 * time.Second):
-				}
-			}
-		}
-	}()
-	fyne.Do(func() { close(ran); a.mainWindow.ShowWindow() })
+	fyne.Do(a.mainWindow.ShowWindow)
 }
 
 func (a *Application) Start() error {

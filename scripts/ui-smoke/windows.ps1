@@ -184,16 +184,21 @@ if (-not (WaitShown)) { Fail "relaunch after Ctrl+W did not show the window" }
 Start-Sleep 1
 Shot '03-shown-again'
 
-# Transparency effects are read when the window is shown, so hide and show it again.
+# The backdrop is chosen when the window is built, so Encre is started again with Transparency effects off.
+# New-Item -Force would recreate the key empty, which sends Fyne's theme watcher into a loop: it is only made when missing.
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-New-Item -Force -Path $key | Out-Null
+if (-not (Test-Path $key)) { New-Item -Path $key | Out-Null }
+Stop-Process -Id $script:Proc.Id -Force -ErrorAction SilentlyContinue
+$script:Proc.WaitForExit(10000) | Out-Null
 Set-ItemProperty -Path $key -Name EnableTransparency -Value 0 -Type DWord
-$r = Rect
-[W]::Click($r.R - 26, $r.T + 20); [void](WaitGone)
-Relaunch
-if (WaitShown) { Start-Sleep 2; Shot '04-transparency-off'; Info "Transparency effects off: see 04-transparency-off.png (should be solid)" } else {
+$script:Proc = Start-Process -FilePath $App -PassThru
+$script:Hwnd = [IntPtr]::Zero
+if (WaitShown) {
+  Start-Sleep 2; Shot '04-transparency-off'
+  Pass "a fresh launch with Transparency effects off shows the window: see 04-transparency-off.png (should be solid)"
+} else {
   Shot '04-not-shown'
-  Fail "the window did not show again with Transparency effects off (alive: $(Alive))"
+  Fail "a fresh launch with Transparency effects off did not show the window (alive: $(Alive))"
 }
 Set-ItemProperty -Path $key -Name EnableTransparency -Value 1 -Type DWord
 

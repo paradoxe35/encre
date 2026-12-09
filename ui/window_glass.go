@@ -4,8 +4,6 @@ import (
 	"image"
 	"time"
 
-	"github.com/paradoxe35/encre/internal/logger"
-
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
@@ -98,19 +96,15 @@ func (g *windowGlass) show(show func()) {
 	}
 	_, native := g.window.(driver.NativeWindow)
 	if g.frosted != nil && !g.shown && native {
-		logger.Info("showtrace: frost start")
 		g.frost()
-		logger.Info("showtrace: frost done")
 	}
 	if !g.created && g.seeThrough() && native {
 		overlay.Transparent(show)
 	} else {
 		show()
 	}
-	logger.Info("showtrace: shown")
 	g.created, g.shown = true, true
 	g.shape()
-	logger.Info("showtrace: shaped")
 	if g.frosted != nil && g.frosted.Visible() {
 		g.follow()
 	}

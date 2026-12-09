@@ -389,11 +389,8 @@ func (w *MainWindow) ShowUpdates() {
 }
 
 func (w *MainWindow) ShowWindow() {
-	logger.Info("showtrace: ShowWindow start")
 	onNative(w.Window, overlay.Restore)
-	logger.Info("showtrace: restored")
 	w.glass.show(w.Show)
-	logger.Info("showtrace: glass shown")
 	// Must run after Show: the Dock entry activates the app, which otherwise leaves it frontmost and empty.
 	if w.onShowCallback != nil {
 		w.onShowCallback()

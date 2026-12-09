@@ -122,7 +122,6 @@ func (w *MainWindow) applyTheme(themeName string) {
 // first visit re-themes them: Fyne re-themes only the tab on screen.
 func (w *MainWindow) watchTheme() {
 	w.app.Settings().AddListener(func(fyne.Settings) {
-		logger.Info("showtrace: settings changed")
 		if w.tabs == nil {
 			return
 		}
