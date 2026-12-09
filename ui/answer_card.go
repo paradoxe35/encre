@@ -51,7 +51,7 @@ type AnswerCard struct {
 	// created: a see-through window must be made transparent from the start.
 	created  bool
 	restyle  bool
-	look     *container.ThemeOverride
+	look     *themeScope
 	backdrop overlay.Backdrop
 	fill     *themedFill
 	// behind is where frosted was captured, in screen pixels.
@@ -89,7 +89,7 @@ type AnswerCard struct {
 	content   *widget.RichText
 	selection *selectableText
 	scroll    *container.Scroll
-	reading   *container.ThemeOverride
+	reading   *themeScope
 	textScale float32
 	footer    fyne.CanvasObject
 	input     *questionEntry
@@ -476,6 +476,8 @@ func (c *AnswerCard) discard() {
 	c.window, c.created, c.restyle, c.mapped = nil, false, false, false
 	c.frosted, c.fill = nil, nil
 	c.style = c.wanted
+	// The closed card's scopes go with it, and their fonts with them.
+	forgetFonts()
 }
 
 func (c *AnswerCard) Visible() bool { return c.visible }
@@ -499,7 +501,7 @@ func (c *AnswerCard) build() {
 	c.scroll = container.NewVScroll(c.selection)
 	c.selection.scroll = c.scroll
 	c.selection.later = func(wait time.Duration, run func()) { c.later(wait, run) }
-	c.reading = container.NewThemeOverride(c.scroll, c.readingTheme())
+	c.reading = newThemeScope(c.scroll, c.readingTheme())
 	lendCardLinks(c.reading.Theme)
 
 	c.input = newQuestionEntry(c.submit, c.Hide, c.browse, func() { c.copySelection(c.selection.SelectedText()) })
@@ -514,7 +516,7 @@ func (c *AnswerCard) build() {
 
 	body := container.New(&answerLayout{scroll: c.reading, footer: c.footer}, c.reading, c.footer)
 	inset := container.New(layout.NewCustomPaddedLayout(answerInset, answerInset, answerInset, answerInset), body)
-	c.look = container.NewThemeOverride(container.NewStack(c.surface(), inset), c.cardTheme())
+	c.look = newThemeScope(container.NewStack(c.surface(), inset), c.cardTheme())
 	c.window.SetContent(container.New(&sizeWatch{onSize: c.laidOut}, newWheelCatch(c.look, c.scroll)))
 
 	c.window.SetCloseIntercept(c.Hide)
