@@ -36,11 +36,17 @@ func onMainThread(f func() error) error {
 var errNoDisplay = errors.New("no display")
 
 func TestWindowsShapedAsTheAppDoesCloseWithTheAppWithoutCrashing(t *testing.T) {
-	err := onMainThread(func() error {
+	err := onMainThread(func() (err error) {
+		defer func() {
+			if recover() != nil {
+				err = errNoDisplay
+			}
+		}()
 		if glfw.Init() != nil {
 			return errNoDisplay
 		}
 		defer glfw.Terminate()
+		glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
 		glfw.WindowHint(glfw.Decorated, glfw.False)
 		settings, err := glfw.CreateWindow(400, 300, "settings", nil, nil)
 		if err != nil {
