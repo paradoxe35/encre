@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"runtime"
 	"time"
+	_ "unsafe"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -118,10 +119,10 @@ func (w *MainWindow) applyTheme(themeName string) {
 }
 
 // watchTheme marks the tabs off screen at any theme change, the system's own included, so their
-// first visit re-applies it: Fyne re-themes only the tab on screen.
+// first visit re-themes them: Fyne re-themes only the tab on screen.
 func (w *MainWindow) watchTheme() {
 	w.app.Settings().AddListener(func(fyne.Settings) {
-		if w.reapplyingTheme || w.tabs == nil {
+		if w.tabs == nil {
 			return
 		}
 		w.themeStale = make(map[*container.TabItem]bool)
@@ -255,3 +256,19 @@ func pasteShortcutValueFor(label string) config.PasteShortcut {
 	}
 	return pasteShortcuts[0].value
 }
+
+// retheme brings one tab's content to the current theme as Fyne does for what is on screen at a
+// theme change. Setting the theme again would do too, but Fyne then parses every font anew, and
+// with a visit to each tab after every change that added up to hundreds of MB.
+var retheme = func(content fyne.CanvasObject, canvas fyne.Canvas) {
+	resetThemeCaches()
+	applyThemeTo(content, canvas)
+}
+
+//go:linkname applyThemeTo fyne.io/fyne/v2/internal/app.ApplyThemeTo
+func applyThemeTo(content fyne.CanvasObject, canvas fyne.Canvas)
+
+// Drops the icons drawn in the old colours.
+//
+//go:linkname resetThemeCaches fyne.io/fyne/v2/internal/cache.ResetThemeCaches
+func resetThemeCaches()
