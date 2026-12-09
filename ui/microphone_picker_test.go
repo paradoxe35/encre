@@ -8,13 +8,17 @@ import (
 	"fyne.io/fyne/v2/test"
 	"github.com/paradoxe35/encre/internal/input"
 	"github.com/paradoxe35/encre/internal/platform"
+	"github.com/paradoxe35/encre/internal/testhome"
 )
 
 // Widgets need a driver before they can refresh, and the login item must stay the user's own.
 func TestMain(m *testing.M) {
+	restore := testhome.Isolate()
 	test.NewApp()
 	systemAutoStart = func() platform.AutoStart { return loginItem }
-	os.Exit(m.Run())
+	code := m.Run()
+	restore()
+	os.Exit(code)
 }
 
 // loginItem stands in for the system's login item in every test.
