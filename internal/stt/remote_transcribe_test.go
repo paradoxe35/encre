@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -179,6 +180,11 @@ func TestRemoteAPIKeyThatFailsToDecryptIsReported(t *testing.T) {
 	cfg := config.SpeechConfig{RemoteBaseURL: server.URL, RemoteModel: "whisper-1", RemoteAPIKey: foreign}
 	if _, err := RemoteTranscribe(context.Background(), cfg, []byte{1, 2}); err == nil || requests != 0 {
 		t.Fatalf("got %v after %d requests, want an error before any request", err, requests)
+	}
+	// A long take says so once, not "part 1–3 of 3 failed".
+	_, err := RemoteTranscribe(context.Background(), cfg, make([]byte, 2*remoteUploadSafeBytes+1))
+	if !errors.Is(err, errUndecryptableKey) || strings.Contains(err.Error(), "part") || requests != 0 {
+		t.Fatalf("a long take with an unreadable key gave %v after %d requests", err, requests)
 	}
 }
 

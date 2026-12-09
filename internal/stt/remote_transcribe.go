@@ -43,6 +43,11 @@ func RemoteTranscribe(ctx context.Context, cfg config.SpeechConfig, audio []byte
 		return "", nil
 	}
 
+	// A key that cannot be read fails every piece alike, and says more on its own.
+	if _, err := remoteAPIKey(cfg); err != nil {
+		return "", err
+	}
+
 	pieces := pcm.Split(audio, remotePieceBytes(cfg), remoteSampleRate)
 	failures := pcm.NewFailures(len(pieces))
 	var parts []string

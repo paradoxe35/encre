@@ -497,3 +497,43 @@ func TestSwitchingToAHostedEngineFreesAKeptModel(t *testing.T) {
 		t.Errorf("use commands = %v, want the model loaded again on switching back", got)
 	}
 }
+
+// A take failing while another still transcribes leaves the model loaded, so the name must go
+// for the next take to ask for it again.
+func TestAFailedLoadWhileAnotherTakeTranscribesIsAskedForAgain(t *testing.T) {
+	service, fake, cfg := newTestService(t, false)
+	gate := make(chan struct{})
+	fake.gateStop(gate)
+	if err := service.StartRecording(cfg); err != nil {
+		t.Fatal(err)
+	}
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		service.StopRecording()
+	}()
+	for !slices.Contains(fake.entries(), "stop") {
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	fake.gateStop(nil)
+	fake.mu.Lock()
+	fake.stopErr = errors.New("failed to load model")
+	fake.mu.Unlock()
+	if err := service.StartRecording(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.StopRecording(); err == nil {
+		t.Fatal("the failed take reported no error")
+	}
+	close(gate)
+	<-first
+
+	fake.mu.Lock()
+	fake.stopErr = nil
+	fake.mu.Unlock()
+	take(t, service, cfg)
+	if got := commands(fake.entries(), "use"); len(got) < 2 {
+		t.Fatalf("use commands = %v, want the model asked for again after the failed load", got)
+	}
+}
