@@ -98,7 +98,7 @@ func windowColor(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Colo
 	case colorNameChromeGlass:
 		return pick(withAlpha(hex(0xf2f2f5), 0.86), withAlpha(hex(0x141416), 0.8))
 	case colorNameChromeSharp:
-		return pick(withAlpha(hex(0xf2f2f5), 0.94), withAlpha(hex(0x141416), 0.92))
+		return pick(withAlpha(hex(0xf2f2f5), 0.96), withAlpha(hex(0x141416), 0.96))
 	case colorNameChromeEdge:
 		return pick(withAlpha(hex(0x000000), 0.12), withAlpha(hex(0xffffff), 0.12))
 	case colorNameSheetGlass:
