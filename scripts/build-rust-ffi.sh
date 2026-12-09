@@ -20,18 +20,24 @@ else
   out_dir="target/release"
 fi
 
-# ggml clears the static lib prefix on WIN32 and installs ggml.a, but rustc looks for libggml.a.
+# ggml clears the static lib prefix on WIN32 and installs ggml.a, but rustc looks for libggml.a in
+# out/lib; newer toolchains may also leave it elsewhere under out or name it .lib. Each archive is
+# listed, and copied into out/lib under the name rustc wants.
 normalize_native_archives() {
-  shopt -s nullglob
-  local archive name dir
-  for archive in "$out_dir"/build/transcribe-cpp-sys-*/out/lib/*.a; do
-    name="$(basename "$archive")"
-    dir="$(dirname "$archive")"
-    case "$name" in
-      lib*) continue ;;
-    esac
-    cp -f "$archive" "$dir/lib$name"
-    echo "  aliased $name -> lib$name"
+  local out archive name base
+  for out in "$out_dir"/build/transcribe-cpp-sys-*/out; do
+    [ -d "$out" ] || continue
+    mkdir -p "$out/lib"
+    while IFS= read -r archive; do
+      echo "  found $archive"
+      name="$(basename "$archive")"
+      base="${name%.*}"
+      base="${base#lib}"
+      if [ "$archive" != "$out/lib/lib$base.a" ]; then
+        cp -f "$archive" "$out/lib/lib$base.a"
+        echo "  aliased $name -> lib/lib$base.a"
+      fi
+    done < <(find "$out" -type f \( -name '*.a' -o -name '*.lib' \) 2>/dev/null)
   done
 }
 
