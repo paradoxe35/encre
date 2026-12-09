@@ -159,7 +159,8 @@ func writeCrashed(t *testing.T, data string, at time.Time) {
 
 func waitFor(t *testing.T, what string, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	// Generous: Windows rounds each 20 ms fade step up to its timer tick, and CI runs under -race.
+	deadline := time.Now().Add(10 * time.Second)
 	for !done() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)

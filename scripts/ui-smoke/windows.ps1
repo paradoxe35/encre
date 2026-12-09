@@ -152,6 +152,18 @@ if ((WaitGone) -and (Alive)) { Pass "the close button hid the window to the tray
 Relaunch
 if (-not (WaitShown)) { Fail "relaunch after close did not show the window" }
 
+# A real click into a field must take the keyboard, or nobody could type into the settings.
+$r = Rect
+[W]::Click($r.L + 300, $r.T + 240)
+Start-Sleep -Milliseconds 500
+$typedFocus = ([W]::GetForegroundWindow() -eq (Win))
+if ($typedFocus) { Pass "a click into the API key field gave Encre's window the keyboard" } else { Fail "a click into the API key field did not give Encre's window the keyboard" }
+[W]::Type('smoke')
+Start-Sleep 1
+Shot '03b-typed'
+Info "typed 'smoke' into the API key field: see 03b-typed.png (the field should show five dots or 'smoke')"
+
+
 $r = Rect
 [W]::Click([int](($r.L + $r.R) / 2), $r.B - 60)
 Start-Sleep -Milliseconds 500
@@ -169,16 +181,6 @@ Relaunch
 if (-not (WaitShown)) { Fail "relaunch after Ctrl+W did not show the window" }
 Start-Sleep 1
 Shot '03-shown-again'
-
-# A real click into a field must take the keyboard, or nobody could type into the settings.
-$r = Rect
-[W]::Click($r.L + 300, $r.T + 240)
-Start-Sleep -Milliseconds 500
-Info "clicking the API key field made Encre's window the focused one: $([W]::GetForegroundWindow() -eq (Win))"
-[W]::Type('smoke')
-Start-Sleep 1
-Shot '03b-typed'
-Info "typed 'smoke' into the API key field: see 03b-typed.png (the field should show five dots or 'smoke')"
 
 # Transparency effects are read when the window is shown, so hide and show it again.
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
