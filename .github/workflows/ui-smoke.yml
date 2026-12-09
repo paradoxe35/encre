@@ -1,0 +1,94 @@
+name: UI smoke
+
+# Drives the real settings window on macOS and Windows, which CI's tests cannot, and uploads what
+# the window server reported along with screenshots to judge by eye. Runs by hand, and on pull
+# requests that touch the window itself.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ui/title_bar.go
+      - ui/window.go
+      - ui/window_glass.go
+      - internal/overlay/**
+      - scripts/ui-smoke/**
+      - .github/workflows/ui-smoke.yml
+
+permissions:
+  contents: read
+
+env:
+  TRANSCRIBE_CMAKE_ARGS: >-
+    -DGGML_NATIVE=OFF
+    -DGGML_SSE42=ON
+    -DGGML_AVX=ON
+    -DGGML_AVX2=ON
+    -DGGML_FMA=ON
+    -DGGML_F16C=ON
+    -DGGML_BMI2=ON
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            rust_target: ""
+            rust_out: rust-ffi/target/release
+            app: encre
+          - os: windows-latest
+            rust_target: x86_64-pc-windows-gnu
+            rust_out: rust-ffi/target/x86_64-pc-windows-gnu/release
+            app: encre.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install MinGW
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install mingw -y --no-progress
+
+      - name: Build Encre
+        env:
+          CGO_ENABLED: 1
+        run: |
+          bash scripts/build-rust-ffi.sh ${{ matrix.rust_target }}
+          mkdir -p lib
+          cp ${{ matrix.rust_out }}/libencre_ffi.a lib/
+          go build -o ${{ matrix.app }} .
+
+      - name: Drive the settings window (macOS)
+        if: runner.os == 'macOS'
+        run: bash scripts/ui-smoke/macos.sh ./encre smoke-out
+
+      - name: Drive the settings window (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/ui-smoke/windows.ps1 -App ./encre.exe -Out smoke-out
+
+      - name: Summary
+        if: always()
+        run: cat smoke-out/results.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "no results" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-smoke-${{ runner.os }}
+          path: smoke-out/
