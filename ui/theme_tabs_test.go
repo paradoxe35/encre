@@ -24,7 +24,12 @@ func themeTabsWindow(t *testing.T) (*MainWindow, *int) {
 	w.watchTheme()
 
 	applied := 0
-	a.Settings().AddListener(func(fyne.Settings) { applied++ })
+	real := retheme
+	retheme = func(content fyne.CanvasObject, canvas fyne.Canvas) {
+		applied++
+		real(content, canvas)
+	}
+	t.Cleanup(func() { retheme = real })
 	return w, &applied
 }
 
@@ -51,7 +56,7 @@ func TestASystemThemeChangeAlsoLeavesHiddenTabsToReTheme(t *testing.T) {
 
 	w.tabs.SelectIndex(1)
 	if *applied != 1 {
-		t.Errorf("the theme was applied %d times on the first visit after a change Encre did not make, want 1", *applied)
+		t.Errorf("the tab was re-themed %d times on the first visit after a change Encre did not make, want 1", *applied)
 	}
 }
 
@@ -66,5 +71,18 @@ func TestSavingTheSameThemeLeavesTheTabsAlone(t *testing.T) {
 	w.tabs.SelectIndex(1)
 	if *applied != 0 {
 		t.Errorf("an unchanged theme was applied %d times, want 0", *applied)
+	}
+}
+
+// Setting the theme again on a visit made Fyne parse every font anew, hundreds of MB over a session.
+func TestVisitingAStaleTabDoesNotSetTheThemeAgain(t *testing.T) {
+	w, _ := themeTabsWindow(t)
+	w.applyTheme("dark")
+	set := 0
+	w.app.Settings().AddListener(func(fyne.Settings) { set++ })
+
+	w.tabs.SelectIndex(1)
+	if set != 0 {
+		t.Fatalf("visiting the tab set the theme %d times, want none", set)
 	}
 }
