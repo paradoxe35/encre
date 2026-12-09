@@ -2,25 +2,66 @@
 #import <objc/runtime.h>
 #include <dlfcn.h>
 
-static BOOL encre_overlay_never_key(id self, SEL _cmd) {
-    return NO;
+// Changing a window's class breaks AppKit's key-value observers of it, which then throw when the
+// window is freed, so GLFW's class is hooked once and only windows marked with a role act otherwise.
+typedef enum { EncreRoleNone, EncreRoleIndicator, EncreRoleFrameless } EncreRole;
+static char encre_role_key;
+
+static EncreRole encre_role(id window) {
+    return (EncreRole)[objc_getAssociatedObject(window, &encre_role_key) intValue];
 }
 
-// GLFW's class lets borderless windows become key; a runtime subclass answering NO is swapped in.
-static void encre_overlay_refuse_key(NSWindow* window) {
-    static Class refusing = Nil;
-    if (refusing == Nil) {
-        refusing = objc_allocateClassPair(object_getClass(window), "EncreIndicatorWindow", 0);
-        class_addMethod(refusing, @selector(canBecomeKeyWindow), (IMP)encre_overlay_never_key, "c@:");
-        class_addMethod(refusing, @selector(canBecomeMainWindow), (IMP)encre_overlay_never_key, "c@:");
-        objc_registerClassPair(refusing);
+static IMP encre_original_key, encre_original_main, encre_original_minimize, encre_original_zoom;
+
+static BOOL encre_can_become_key(id self, SEL _cmd) {
+    if (encre_role(self) == EncreRoleIndicator) return NO;
+    return ((BOOL (*)(id, SEL))encre_original_key)(self, _cmd);
+}
+
+static BOOL encre_can_become_main(id self, SEL _cmd) {
+    if (encre_role(self) == EncreRoleIndicator) return NO;
+    return ((BOOL (*)(id, SEL))encre_original_main)(self, _cmd);
+}
+
+// A borderless window has no minimize button, so the Window menu's Minimize and Zoom, which press
+// it, only beep; Minimize is made to minimize, and Zoom, for a window of fixed size, does nothing.
+static void encre_perform_minimize(id self, SEL _cmd, id sender) {
+    if (encre_role(self) == EncreRoleFrameless) {
+        [self miniaturize:sender];
+        return;
     }
-    object_setClass(window, refusing);
+    ((void (*)(id, SEL, id))encre_original_minimize)(self, _cmd, sender);
+}
+
+static void encre_perform_zoom(id self, SEL _cmd, id sender) {
+    if (encre_role(self) == EncreRoleFrameless) return;
+    ((void (*)(id, SEL, id))encre_original_zoom)(self, _cmd, sender);
+}
+
+static IMP encre_hook(Class cls, SEL sel, IMP imp, const char* types) {
+    IMP original = class_getMethodImplementation(cls, sel);
+    if (!class_addMethod(cls, sel, imp, types)) {
+        method_setImplementation(class_getInstanceMethod(cls, sel), imp);
+    }
+    return original;
+}
+
+// [window class] is GLFW's own class even while key-value observing has swapped in a subclass.
+static void encre_set_role(NSWindow* window, EncreRole role) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Class cls = [window class];
+        encre_original_key = encre_hook(cls, @selector(canBecomeKeyWindow), (IMP)encre_can_become_key, "c@:");
+        encre_original_main = encre_hook(cls, @selector(canBecomeMainWindow), (IMP)encre_can_become_main, "c@:");
+        encre_original_minimize = encre_hook(cls, @selector(performMiniaturize:), (IMP)encre_perform_minimize, "v@:@");
+        encre_original_zoom = encre_hook(cls, @selector(performZoom:), (IMP)encre_perform_zoom, "v@:@");
+    });
+    objc_setAssociatedObject(window, &encre_role_key, @(role), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 void encre_overlay_no_focus(void* window) {
     NSWindow* w = (__bridge NSWindow*)window;
-    encre_overlay_refuse_key(w);
+    encre_set_role(w, EncreRoleIndicator);
     [w setLevel:NSStatusWindowLevel];
     [w setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces
         | NSWindowCollectionBehaviorStationary
@@ -88,29 +129,11 @@ void encre_overlay_panel(uintptr_t window, int x, int y, int width, int height, 
     }
 }
 
-// A borderless window has no minimize button, so the Window menu's Minimize and Zoom, which press
-// it, only beep; Minimize is made to minimize, and Zoom, for a window of fixed size, does nothing.
-static void encre_frame_perform_minimize(id self, SEL _cmd, id sender) { [self miniaturize:sender]; }
-static void encre_frame_ignore(id self, SEL _cmd, id sender) {}
-
-static void encre_frame_adopt(NSWindow* w) {
-    static Class frameless = Nil;
-    if (frameless == Nil) {
-        frameless = objc_allocateClassPair(object_getClass(w), "EncreFramelessWindow", 0);
-        class_addMethod(frameless, @selector(performMiniaturize:), (IMP)encre_frame_perform_minimize, "v@:@");
-        class_addMethod(frameless, @selector(performZoom:), (IMP)encre_frame_ignore, "v@:@");
-        objc_registerClassPair(frameless);
-    }
-    if (object_getClass(w) != frameless) {
-        object_setClass(w, frameless);
-    }
-}
-
 // Rounds and glazes an app window in place, as encre_overlay_panel does a panel.
 void encre_overlay_frame(uintptr_t window, int radius, int glass) {
     @autoreleasepool {
         NSWindow* w = (__bridge NSWindow*)(void*)window;
-        encre_frame_adopt(w);
+        encre_set_role(w, EncreRoleFrameless);
         [w setOpaque:NO];
         [w setBackgroundColor:[NSColor clearColor]];
         NSView* view = [w contentView];
