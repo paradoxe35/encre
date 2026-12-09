@@ -269,10 +269,10 @@ func (s *Service) StopRecording() (string, error) {
 
 	text, err := speech.Stop()
 	if err != nil {
-		// Ask for the model again next time: a failed load surfaces here. Unless it is kept loaded,
-		// finishing the take unloads it and does the same, so the name is left for that to see.
+		// Ask for the model again next time: a failed load surfaces here. Finishing the last take
+		// unloads a model not kept loaded, and the name with it; otherwise it is cleared here.
 		s.mu.Lock()
-		if s.keepLoaded {
+		if s.keepLoaded || s.takes > 1 {
 			s.model = ""
 		}
 		s.mu.Unlock()

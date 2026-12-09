@@ -52,7 +52,8 @@ func bindingKey(key fyne.KeyName, scancode int) string {
 func bindingKeyOn(goos string, key fyne.KeyName, scancode int) string {
 	name := keyNameToString(key)
 	table := positionalTable(goos)
-	if table == nil || scancode <= 0 {
+	// macOS numbers the US A key 0; elsewhere 0 and below mean no scancode came with the key.
+	if table == nil || scancode < 0 || scancode == 0 && goos != "darwin" {
 		return name
 	}
 	if physical, ok := table[scancode]; ok {

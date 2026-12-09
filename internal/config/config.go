@@ -198,6 +198,10 @@ func Load() (*Config, error) {
 	}
 
 	cfg.applyDefaults()
+	// Best effort: a key left sealed the old way still opens, until the hostname changes.
+	if cfg.resealLegacyKeys() {
+		_ = cfg.write()
+	}
 
 	if cfg.AIProvider.Providers != nil {
 		for name, settings := range cfg.AIProvider.Providers {

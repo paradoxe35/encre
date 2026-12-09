@@ -57,3 +57,21 @@ func TestSplitWithoutAPauseStillFitsTheLimit(t *testing.T) {
 		}
 	}
 }
+
+// A take just over the limit, ending in silence, once left a last piece of a few milliseconds.
+func TestTheLastPieceIsNeverShorterThanASecond(t *testing.T) {
+	const rate = 1_000
+	limit := 10 * rate * bytesPerSample
+	pcm := append(tone(10*rate, 8000), tone(5, 0)...)
+
+	pieces := Split(pcm, limit, rate)
+	if len(pieces) != 2 {
+		t.Fatalf("got %d pieces", len(pieces))
+	}
+	if last := len(pieces[1]); last < rate*bytesPerSample {
+		t.Errorf("the last piece is %d bytes, under a second", last)
+	}
+	if !bytes.Equal(bytes.Join(pieces, nil), pcm) || len(pieces[0]) > limit {
+		t.Error("the pieces lost audio or went over the limit")
+	}
+}

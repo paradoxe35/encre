@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -307,17 +308,29 @@ func refuseStartOnLogin(t *testing.T) {
 }
 
 // queuedDriver runs fyne.Do later, as the running app does on its own thread; the test driver runs it at once.
+// Timers queue work from their own goroutines, so the queue is locked.
 type queuedDriver struct {
 	fyne.Driver
+	mu    sync.Mutex
 	queue []func()
 }
 
-func (d *queuedDriver) DoFromGoroutine(run func(), _ bool) { d.queue = append(d.queue, run) }
+func (d *queuedDriver) DoFromGoroutine(run func(), _ bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.queue = append(d.queue, run)
+}
 
 func (d *queuedDriver) drain() {
-	for len(d.queue) > 0 {
+	for {
+		d.mu.Lock()
+		if len(d.queue) == 0 {
+			d.mu.Unlock()
+			return
+		}
 		run := d.queue[0]
 		d.queue = d.queue[1:]
+		d.mu.Unlock()
 		run()
 	}
 }
@@ -438,9 +451,11 @@ func TestDeletingAProviderTakesItOutOfTheActions(t *testing.T) {
 }
 
 // The key is derived from the user name, so another one stands in for a computer whose hostname or user changed.
-func keysSavedOnAnotherComputer(t *testing.T) *config.Config {
+// keysSavedOnAnotherComputer seals the keys with one home's key file, then moves to another home,
+// which has a key of its own, as another computer would; it returns the first home.
+func keysSavedOnAnotherComputer(t *testing.T) (*config.Config, string) {
 	t.Helper()
-	t.Setenv("USER", "alice")
+	first := testhome.Use(t)
 	cfg := config.Default()
 	cfg.SetCurrentProvider(config.BuiltInOpenAI)
 	if err := cfg.SetAPIKey(config.BuiltInOpenAI, "sk-real"); err != nil {
@@ -454,12 +469,12 @@ func keysSavedOnAnotherComputer(t *testing.T) *config.Config {
 	speech.RemoteAPIKey = speechKey
 	cfg.SetSpeechSettings(speech)
 	cfg.SetOperation(config.OpTranslate, config.OperationConfig{CharacterLimit: 500, TimeoutSeconds: 30, ProviderID: config.BuiltInOpenAI})
-	t.Setenv("USER", "bob")
-	return cfg
+	testhome.Use(t)
+	return cfg, first
 }
 
 func TestAKeyThisComputerCannotReadSurvivesAnUnrelatedSave(t *testing.T) {
-	cfg := keysSavedOnAnotherComputer(t)
+	cfg, first := keysSavedOnAnotherComputer(t)
 	providerKey := cfg.GetProviderSettings(config.BuiltInOpenAI).APIKey
 	speechKey := cfg.SpeechSettings().RemoteAPIKey
 	w := newSettingsWindow(t, cfg)
@@ -490,14 +505,15 @@ func TestAKeyThisComputerCannotReadSurvivesAnUnrelatedSave(t *testing.T) {
 		t.Errorf("translate override = %q", got)
 	}
 
-	t.Setenv("USER", "alice")
+	t.Setenv("HOME", first)
+	t.Setenv("USERPROFILE", first)
 	if got, err := cfg.GetAPIKey(config.BuiltInOpenAI); got != "sk-real" {
 		t.Errorf("back on the first computer the key is %q (%v)", got, err)
 	}
 }
 
 func TestEnteringAKeyThisComputerCouldNotReadReplacesIt(t *testing.T) {
-	cfg := keysSavedOnAnotherComputer(t)
+	cfg, _ := keysSavedOnAnotherComputer(t)
 	w := newSettingsWindow(t, cfg)
 
 	w.apiKeyBinding.Set("sk-new")

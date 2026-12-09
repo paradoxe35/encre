@@ -257,7 +257,8 @@ mod macos_native {
         }
     }
 
-    /// Text Input Sources must be asked on the main thread; while it is busy, the last layout seen stands.
+    /// Text Input Sources must be asked on the main thread; while it is busy, the last layout seen
+    /// stands, and before any was seen the US positions do, as they always did.
     fn shortcuts() -> Result<Shortcuts> {
         if unsafe { pthread_main_np() } != 0 {
             return Ok(read_layout());
@@ -270,11 +271,11 @@ mod macos_native {
                 read_layout_for,
             );
         }
-        answer
+        Ok(answer
             .recv_timeout(LAYOUT_TIMEOUT)
             .ok()
             .or(*LAST_KNOWN.lock())
-            .ok_or_else(|| anyhow::anyhow!("The keyboard layout could not be read"))
+            .unwrap_or(Shortcuts::ANSI))
     }
 
     fn post(key_code: u16, key_down: bool, flags: u64) -> Result<()> {
