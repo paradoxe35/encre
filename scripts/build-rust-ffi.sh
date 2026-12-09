@@ -23,9 +23,17 @@ fi
 # ggml clears the static lib prefix on WIN32 and installs ggml.a, but rustc looks for libggml.a in
 # out/lib; newer toolchains may also leave it elsewhere under out or name it .lib. Each archive is
 # listed, and copied into out/lib under the name rustc wants.
+# Cargo before 1.100 kept build-script output in build/<crate>-<hash>/out, later in build/<crate>/<hash>/out.
+native_out_dirs() {
+  shopt -s nullglob
+  local dirs=("$out_dir"/build/transcribe-cpp-sys-*/out "$out_dir"/build/transcribe-cpp-sys/*/out)
+  shopt -u nullglob
+  printf '%s\n' "${dirs[@]}"
+}
+
 normalize_native_archives() {
   local out archive name base
-  for out in "$out_dir"/build/transcribe-cpp-sys-*/out; do
+  for out in $(native_out_dirs); do
     [ -d "$out" ] || continue
     mkdir -p "$out/lib"
     while IFS= read -r archive; do
@@ -53,7 +61,8 @@ if cargo "${cargo_args[@]}"; then
 fi
 
 # What the native build said and left, so a failure here can be read from the CI log.
-for build in "$out_dir"/build/transcribe-cpp-sys-*; do
+for out in $(native_out_dirs); do
+  build="$(dirname "$out")"
   echo "== $build/output"
   grep -E '^cargo:' "$build/output" 2>/dev/null
   echo "== archives and libraries under $build"
