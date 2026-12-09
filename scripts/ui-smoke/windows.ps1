@@ -164,8 +164,10 @@ Shot '03b-typed'
 Info "typed 'smoke' into the API key field: see 03b-typed.png (the field should show five dots or 'smoke')"
 
 
+# A focused field keeps Ctrl+W to itself, as listed in the PR; the AI tab, under the bar's left end,
+# takes the focus from the field typed into above.
 $r = Rect
-[W]::Click([int](($r.L + $r.R) / 2), $r.B - 60)
+[W]::Click($r.L + 40, $r.T + 65)
 Start-Sleep -Milliseconds 500
 $focused = ([W]::GetForegroundWindow() -eq (Win))
 [W]::CtrlW()
