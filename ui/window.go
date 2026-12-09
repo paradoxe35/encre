@@ -119,6 +119,7 @@ type MainWindow struct {
 	// closeIntercept is what closing does, which the title bar's close button and Ctrl+W do too.
 	closeIntercept func()
 	frameless      bool
+	glass          *windowGlass
 }
 
 func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHotkeyManager, appUpdater Updater) *MainWindow {
@@ -160,11 +161,12 @@ func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHot
 	mw.rootContainer = container.NewStack(mw.mainContent, prompt.root)
 	// The window paints its own background, padding included, since the theme's is see-through.
 	window.SetPadded(false)
-	body := fyne.CanvasObject(container.NewPadded(mw.rootContainer))
+	var bar fyne.CanvasObject
 	if frameless {
-		body = container.NewBorder(newTitleBar(app.Icon(), "Encre", mw.beginDrag, mw.minimize, mw.requestClose), nil, nil, nil, body)
+		bar = newTitleBar(app.Icon(), "Encre", mw.beginDrag, mw.minimize, mw.requestClose)
 	}
-	window.SetContent(container.NewStack(newThemedFill(colorNameWindow, "", 0), body))
+	mw.glass = newWindowGlass(window, frameless)
+	window.SetContent(mw.glass.dress(bar, mw.rootContainer))
 	mw.addCloseShortcut(window.Canvas())
 	mw.initializing = false
 
@@ -391,7 +393,7 @@ func (w *MainWindow) ShowUpdates() {
 
 func (w *MainWindow) ShowWindow() {
 	onNative(w.Window, overlay.Restore)
-	w.Show()
+	w.glass.show(w.Show)
 	// Must run after Show: the Dock entry activates the app, which otherwise leaves it frontmost and empty.
 	if w.onShowCallback != nil {
 		w.onShowCallback()
@@ -406,6 +408,7 @@ func (w *MainWindow) ShowWindow() {
 func (w *MainWindow) HideWindow() {
 	w.stopCaptures()
 	w.Hide()
+	w.glass.hidden()
 	if w.onHideCallback != nil {
 		w.onHideCallback()
 	}
