@@ -32,6 +32,9 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  public static void Type(string text) {
+    foreach (char c in text.ToUpperInvariant()) { keybd_event((byte)c,0,0,UIntPtr.Zero); keybd_event((byte)c,0,2,UIntPtr.Zero); System.Threading.Thread.Sleep(40); }
+  }
   // Windows lets only the foreground thread hand the foreground on; joining its input queue first does.
   public static bool Focus(IntPtr h) {
     uint pid;
@@ -79,7 +82,12 @@ function Shot($name) {
 }
 Add-Type -AssemblyName System.Windows.Forms
 
-function Win { [W]::Find([uint32]$script:Proc.Id) }
+# Found once while shown and kept: a minimized window sits at -32000 and is too small to find again.
+$script:Hwnd = [IntPtr]::Zero
+function Win {
+  if ($script:Hwnd -eq [IntPtr]::Zero) { $script:Hwnd = [W]::Find([uint32]$script:Proc.Id) }
+  $script:Hwnd
+}
 function Rect { $r = New-Object W+RECT; [W]::GetWindowRect((Win), [ref]$r) | Out-Null; $r }
 function Shown { $h = Win; ($h -ne [IntPtr]::Zero) -and [W]::IsWindowVisible($h) -and -not [W]::IsIconic($h) }
 function WaitShown { for ($i = 0; $i -lt 60; $i++) { if (Shown) { return $true }; Start-Sleep 1 }; $false }
@@ -161,6 +169,16 @@ Relaunch
 if (-not (WaitShown)) { Fail "relaunch after Ctrl+W did not show the window" }
 Start-Sleep 1
 Shot '03-shown-again'
+
+# A real click into a field must take the keyboard, or nobody could type into the settings.
+$r = Rect
+[W]::Click($r.L + 300, $r.T + 240)
+Start-Sleep -Milliseconds 500
+Info "clicking the API key field made Encre's window the focused one: $([W]::GetForegroundWindow() -eq (Win))"
+[W]::Type('smoke')
+Start-Sleep 1
+Shot '03b-typed'
+Info "typed 'smoke' into the API key field: see 03b-typed.png (the field should show five dots or 'smoke')"
 
 # Transparency effects are read when the window is shown, so hide and show it again.
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
