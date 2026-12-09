@@ -48,4 +48,17 @@ fi
 # The retry reuses the cached build-script output, so nothing native is rebuilt.
 echo "Rust build failed; normalizing native archive names and retrying..."
 normalize_native_archives
-cargo "${cargo_args[@]}"
+if cargo "${cargo_args[@]}"; then
+  exit 0
+fi
+
+# What the native build said and left, so a failure here can be read from the CI log.
+for build in "$out_dir"/build/transcribe-cpp-sys-*; do
+  echo "== $build/output"
+  grep -E '^cargo:' "$build/output" 2>/dev/null
+  echo "== archives and libraries under $build"
+  find "$build" -type f \( -name '*.a' -o -name '*.lib' -o -name '*.dll' \) 2>/dev/null | head -40
+  echo "== stderr"
+  tail -40 "$build/stderr" 2>/dev/null
+done
+exit 1
