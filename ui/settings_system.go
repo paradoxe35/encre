@@ -122,6 +122,8 @@ func (w *MainWindow) applyTheme(themeName string) {
 // first visit re-themes them: Fyne re-themes only the tab on screen.
 func (w *MainWindow) watchTheme() {
 	w.app.Settings().AddListener(func(fyne.Settings) {
+		// Fyne parses every font again for the new theme and frees the old ones, but not from the shaper.
+		forgetFonts()
 		if w.tabs == nil {
 			return
 		}
