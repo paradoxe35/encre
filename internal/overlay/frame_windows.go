@@ -1,9 +1,6 @@
 package overlay
 
-import (
-	"image"
-	"unsafe"
-)
+import "unsafe"
 
 const (
 	wmNCLButtonDown = 0x00A1
@@ -51,18 +48,6 @@ func Restore(window uintptr) {
 	if iconic, _, _ := isIconic.Call(window); iconic != 0 {
 		showWindow.Call(window, swRestore)
 	}
-}
-
-// Origin is the window's top-left corner on the screen, in pixels.
-func Origin(window uintptr) (image.Point, bool) {
-	if window == 0 {
-		return image.Point{}, false
-	}
-	var r winRect
-	if ok, _, _ := getWindowRect.Call(window, uintptr(unsafe.Pointer(&r))); ok == 0 {
-		return image.Point{}, false
-	}
-	return image.Pt(int(r.left), int(r.top)), true
 }
 
 // Shape rounds an app window's corners on Windows 11; the glass behind it is Encre's own drawing.

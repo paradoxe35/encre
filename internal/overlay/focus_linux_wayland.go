@@ -33,5 +33,3 @@ func BeginDrag(uintptr) {}
 func Minimize(uintptr) {}
 
 func Restore(uintptr) {}
-
-func Origin(uintptr) (image.Point, bool) { return image.Point{}, false }
