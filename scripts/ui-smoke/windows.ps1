@@ -28,6 +28,19 @@ public static class W {
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  // Windows lets only the foreground thread hand the foreground on; joining its input queue first does.
+  public static bool Focus(IntPtr h) {
+    uint pid;
+    uint mine = GetCurrentThreadId(), fg = GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    AttachThreadInput(mine, fg, true);
+    bool ok = SetForegroundWindow(h);
+    AttachThreadInput(mine, fg, false);
+    return ok;
+  }
   // The settings window: the widest top-level window titled Encre owned by the process.
   public static IntPtr Find(uint pid) {
     IntPtr best = IntPtr.Zero; int area = 0;
@@ -91,13 +104,19 @@ $h = Win
 $style = [int64][W]::GetWindowLongPtr($h, -16); $ex = [int64][W]::GetWindowLongPtr($h, -20)
 if (($style -band 0x00C00000) -eq 0) { Pass "no native title bar (WS_CAPTION absent)" } else { Fail "the window still has WS_CAPTION" }
 if ((($ex -band 0x80) -eq 0) -and ([W]::GetWindow($h, 4) -eq [IntPtr]::Zero)) { Pass "shown in the taskbar and Alt-Tab (no WS_EX_TOOLWINDOW, no owner)" } else { Fail "hidden from the taskbar (WS_EX_TOOLWINDOW or an owner window)" }
+Info ("window style 0x{0:X8}, extended 0x{1:X8} (WS_MINIMIZEBOX={2}, WS_EX_NOACTIVATE={3})" -f $style, $ex, (($style -band 0x00020000) -ne 0), (($ex -band 0x08000000) -ne 0))
 
 # The bar's buttons sit 6 px from the right edge, each 40 px wide; the bar is 40 px tall.
 # Minimize first with no drag before it, so a failure after the drag below is the drag's.
 $r = Rect
 [W]::Click($r.R - 66, $r.T + 20)
 Start-Sleep 1
-if ([W]::IsIconic((Win))) { Pass "the minimize button minimized the window" } else { Fail "the minimize button did not minimize the window" }
+if ([W]::IsIconic((Win))) { Pass "the minimize button minimized the window" } else {
+  Fail "the minimize button did not minimize the window"
+  [W]::ShowWindow((Win), 6) | Out-Null
+  Start-Sleep 1
+  Info "ShowWindow(SW_MINIMIZE) called by the test minimized it: $([W]::IsIconic((Win)))"
+}
 Relaunch
 if (-not (WaitShown)) { Fail "a relaunch did not restore the minimized window" }
 
@@ -130,7 +149,14 @@ $r = Rect
 Start-Sleep -Milliseconds 500
 $focused = ([W]::GetForegroundWindow() -eq (Win))
 [W]::CtrlW()
-if ((WaitGone) -and (Alive)) { Pass "Ctrl+W hid the window" } else { Fail "Ctrl+W did not hide the window (Encre's window had the keyboard focus: $focused)" }
+if ((WaitGone) -and (Alive)) { Pass "Ctrl+W hid the window" } else {
+  Fail "Ctrl+W did not hide the window (Encre's window had the keyboard focus after a click: $focused)"
+  $forced = [W]::Focus((Win))
+  Start-Sleep -Milliseconds 500
+  Info "forced to the foreground: $forced, now focused: $([W]::GetForegroundWindow() -eq (Win))"
+  [W]::CtrlW()
+  Info "Ctrl+W once focused hid it: $(WaitGone)"
+}
 Relaunch
 if (-not (WaitShown)) { Fail "relaunch after Ctrl+W did not show the window" }
 Start-Sleep 1
