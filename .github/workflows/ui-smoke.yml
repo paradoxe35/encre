@@ -1,8 +1,9 @@
 name: UI smoke
 
-# Drives the real settings window on macOS and Windows, which CI's tests cannot, and uploads what
-# the window server reported along with screenshots to judge by eye. Runs by hand, and on pull
-# requests that touch the window itself.
+# Drives the real settings window on Windows, which CI's tests cannot, and uploads what Win32
+# reported along with screenshots to judge by eye. Runs by hand, and on pull requests that touch
+# the window itself. GitHub's macOS runners have no hardware OpenGL, which GLFW requires, so
+# scripts/ui-smoke/macos.sh is for a real Mac.
 on:
   workflow_dispatch:
   pull_request:
@@ -35,11 +36,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Apple Silicon runners have no GPU and no OpenGL; the Intel ones render OpenGL in software.
-          - os: macos-15-intel
-            rust_target: ""
-            rust_out: rust-ffi/target/release
-            app: encre
           - os: windows-latest
             rust_target: x86_64-pc-windows-gnu
             rust_out: rust-ffi/target/x86_64-pc-windows-gnu/release

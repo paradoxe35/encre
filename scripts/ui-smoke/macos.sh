@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Drives the frameless settings window on a macOS runner and records what the window server reports.
+# Drives the frameless settings window on a Mac and records what the window server reports. GitHub's
+# macOS runners have no hardware OpenGL, so run it on a real Mac.
 # Usage: macos.sh <encre binary> <output dir>
 set -uo pipefail
 

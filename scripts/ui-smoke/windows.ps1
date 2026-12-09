@@ -27,6 +27,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   // The settings window: the widest top-level window titled Encre owned by the process.
   public static IntPtr Find(uint pid) {
     IntPtr best = IntPtr.Zero; int area = 0;
@@ -92,6 +93,14 @@ if (($style -band 0x00C00000) -eq 0) { Pass "no native title bar (WS_CAPTION abs
 if ((($ex -band 0x80) -eq 0) -and ([W]::GetWindow($h, 4) -eq [IntPtr]::Zero)) { Pass "shown in the taskbar and Alt-Tab (no WS_EX_TOOLWINDOW, no owner)" } else { Fail "hidden from the taskbar (WS_EX_TOOLWINDOW or an owner window)" }
 
 # The bar's buttons sit 6 px from the right edge, each 40 px wide; the bar is 40 px tall.
+# Minimize first with no drag before it, so a failure after the drag below is the drag's.
+$r = Rect
+[W]::Click($r.R - 66, $r.T + 20)
+Start-Sleep 1
+if ([W]::IsIconic((Win))) { Pass "the minimize button minimized the window" } else { Fail "the minimize button did not minimize the window" }
+Relaunch
+if (-not (WaitShown)) { Fail "a relaunch did not restore the minimized window" }
+
 $r = Rect
 [W]::Drag($r.L + 150, $r.T + 20, $r.L + 270, $r.T + 100)
 Start-Sleep 1
@@ -102,7 +111,11 @@ Shot '02-dragged'
 $r = Rect
 [W]::Click($r.R - 66, $r.T + 20)
 Start-Sleep 1
-if ([W]::IsIconic((Win))) { Pass "the click after a drag reached the minimize button; window minimized" } else { Fail "minimize did not minimize the window" }
+if ([W]::IsIconic((Win))) { Pass "the first click after a drag reached the minimize button" } else {
+  [W]::Click($r.R - 66, $r.T + 20)
+  Start-Sleep 1
+  if ([W]::IsIconic((Win))) { Fail "the first click after a drag was lost; the second one minimized" } else { Fail "neither click after a drag minimized the window" }
+}
 Relaunch
 if (WaitShown) { Pass "a relaunch restored the minimized window" } else { Fail "a relaunch did not restore the minimized window" }
 
@@ -114,8 +127,10 @@ if (-not (WaitShown)) { Fail "relaunch after close did not show the window" }
 
 $r = Rect
 [W]::Click([int](($r.L + $r.R) / 2), $r.B - 60)
+Start-Sleep -Milliseconds 500
+$focused = ([W]::GetForegroundWindow() -eq (Win))
 [W]::CtrlW()
-if ((WaitGone) -and (Alive)) { Pass "Ctrl+W hid the window" } else { Fail "Ctrl+W did not hide the window" }
+if ((WaitGone) -and (Alive)) { Pass "Ctrl+W hid the window" } else { Fail "Ctrl+W did not hide the window (Encre's window had the keyboard focus: $focused)" }
 Relaunch
 if (-not (WaitShown)) { Fail "relaunch after Ctrl+W did not show the window" }
 Start-Sleep 1
