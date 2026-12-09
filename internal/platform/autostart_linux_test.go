@@ -30,7 +30,7 @@ func TestEnableWritesTheEscapedLaunchPath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("APPIMAGE", `/home/me/$work/100%/Encre.AppImage`)
+	runFromAppImage(t, `/home/me/$work/100%/Encre.AppImage`)
 
 	a := &autoStart{}
 	if err := a.Enable(); err != nil {

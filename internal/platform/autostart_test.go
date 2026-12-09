@@ -11,13 +11,38 @@ func TestAnAppImageStartsFromItsFileNotItsMount(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("AppImages are Linux only")
 	}
-	t.Setenv("APPIMAGE", "/home/me/Applications/Encre.AppImage")
+	runFromAppImage(t, "/home/me/Applications/Encre.AppImage")
 	path, err := launchPath()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if path != "/home/me/Applications/Encre.AppImage" {
 		t.Fatalf("launch path %q, want the AppImage file", path)
+	}
+}
+
+// runFromAppImage makes the test binary look as if it ran from the given AppImage's mount.
+func runFromAppImage(t *testing.T, appImage string) {
+	t.Helper()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("APPIMAGE", appImage)
+	t.Setenv("APPDIR", filepath.Dir(executable))
+}
+
+// The AppImage runtime passes $APPIMAGE on to what it starts: an Encre started from another
+// AppImage app's terminal must not take that app for itself.
+func TestAnAppImageEncreDidNotStartFromIsIgnored(t *testing.T) {
+	t.Setenv("APPIMAGE", "/home/me/Applications/Cursor.AppImage")
+	t.Setenv("APPDIR", "/tmp/.mount_CursorXYZ")
+	path, err := launchPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path == "/home/me/Applications/Cursor.AppImage" {
+		t.Fatal("Encre would restart and start on login as another app's AppImage")
 	}
 }
 
