@@ -35,7 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Apple Silicon runners have no GPU and no OpenGL; the Intel ones render OpenGL in software.
+          - os: macos-15-intel
             rust_target: ""
             rust_out: rust-ffi/target/release
             app: encre
@@ -72,7 +73,22 @@ jobs:
           bash scripts/build-rust-ffi.sh ${{ matrix.rust_target }}
           mkdir -p lib
           cp ${{ matrix.rust_out }}/libencre_ffi.a lib/
-          go build -o ${{ matrix.app }} .
+          if [ "$RUNNER_OS" = Windows ]; then
+            go build -ldflags=-H=windowsgui -o ${{ matrix.app }} .
+          else
+            go build -o ${{ matrix.app }} .
+          fi
+
+      # The runner's GPU offers OpenGL 1.1, Fyne needs 2.1: Mesa's software renderer next to the
+      # executable is loaded in its place.
+      - name: Software OpenGL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tag = (Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest).tag_name
+          Invoke-WebRequest "https://github.com/pal1000/mesa-dist-win/releases/download/$tag/mesa3d-$tag-release-msvc.7z" -OutFile mesa.7z
+          7z x mesa.7z -omesa -y | Out-Null
+          Copy-Item mesa/x64/*.dll .
 
       - name: Drive the settings window (macOS)
         if: runner.os == 'macOS'

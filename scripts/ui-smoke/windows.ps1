@@ -78,7 +78,11 @@ $env:USERPROFILE = Join-Path $env:RUNNER_TEMP 'encre-home'
 New-Item -ItemType Directory -Force -Path $env:USERPROFILE | Out-Null
 Note "## Windows"
 $script:Proc = Start-Process -FilePath $App -PassThru
-if (WaitShown) { $r = Rect; Pass "settings window shows on first launch ($($r.R-$r.L) x $($r.B-$r.T))" } else { Fail "settings window never showed"; Shot 'no-window'; exit 1 }
+if (WaitShown) { $r = Rect; Pass "settings window shows on first launch ($($r.R-$r.L) x $($r.B-$r.T))" } else {
+  Fail "settings window never showed"; Shot 'no-window'
+  Copy-Item -Path (Join-Path $env:USERPROFILE '.encre\logs\*') -Destination $Out -ErrorAction SilentlyContinue
+  exit 1
+}
 Start-Sleep 2
 Shot '01-open'
 
@@ -128,6 +132,7 @@ if (WaitShown) { Start-Sleep 2; Shot '04-transparency-off'; Info "Transparency e
 Set-ItemProperty -Path $key -Name EnableTransparency -Value 1 -Type DWord
 
 Stop-Process -Id $script:Proc.Id -Force -ErrorAction SilentlyContinue
+Copy-Item -Path (Join-Path $env:USERPROFILE '.encre\logs\*') -Destination $Out -ErrorAction SilentlyContinue
 Note ""
 Note "Screenshots to judge by eye: 01-open (no title bar, frost), 02-dragged (frost still lined up with the desktop), 03-shown-again, 04-transparency-off."
 exit $script:Failed
