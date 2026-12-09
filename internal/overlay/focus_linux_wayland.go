@@ -22,3 +22,16 @@ func GlassBackdrop() Backdrop { return BackdropNone }
 func capture(image.Rectangle) *image.RGBA { return nil }
 
 func Corner(float32) float32 { return 0 }
+
+func Shape(uintptr, Look) {}
+
+// Frameless is false: GLFW cannot have the compositor move a Wayland window, so it keeps its frame.
+func Frameless() bool { return false }
+
+func BeginDrag(uintptr) {}
+
+func Minimize(uintptr) {}
+
+func Restore(uintptr) {}
+
+func Origin(uintptr) (image.Point, bool) { return image.Point{}, false }

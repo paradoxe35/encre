@@ -6,6 +6,7 @@ package overlay
 void encre_overlay_no_focus(void* window);
 int encre_overlay_focus_point(int* x, int* y);
 void encre_overlay_panel(uintptr_t window, int x, int y, int width, int height, int radius, int glass);
+void encre_overlay_frame(uintptr_t window, int radius, int glass);
 void encre_overlay_opacity(uintptr_t window, double opacity);
 int encre_overlay_backdrop(void);
 */
@@ -41,6 +42,18 @@ func Panel(window uintptr, frame image.Rectangle, look Look) {
 		glass = 1
 	}
 	C.encre_overlay_panel(C.uintptr_t(window), C.int(frame.Min.X), C.int(frame.Min.Y), C.int(frame.Dx()), C.int(frame.Dy()), C.int(look.Radius), C.int(glass))
+}
+
+// Shape rounds and glazes an app window as Panel does a panel, leaving its place and kind alone.
+func Shape(window uintptr, look Look) {
+	if window == 0 {
+		return
+	}
+	glass := 0
+	if look.Glass {
+		glass = 1
+	}
+	C.encre_overlay_frame(C.uintptr_t(window), C.int(look.Radius), C.int(glass))
 }
 
 // Corner is the radius asked for: macOS rounds the window to it.

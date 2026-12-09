@@ -1,0 +1,106 @@
+name: UI smoke
+
+# Drives the real settings window on Windows, which CI's tests cannot, and uploads what Win32
+# reported along with screenshots to judge by eye. Runs by hand, and on pull requests that touch
+# the window itself. GitHub's macOS runners have no hardware OpenGL, which GLFW requires, so
+# scripts/ui-smoke/macos.sh is for a real Mac.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ui/title_bar.go
+      - ui/window.go
+      - ui/window_glass.go
+      - internal/overlay/**
+      - scripts/ui-smoke/**
+      - .github/workflows/ui-smoke.yml
+
+permissions:
+  contents: read
+
+env:
+  TRANSCRIBE_CMAKE_ARGS: >-
+    -DGGML_NATIVE=OFF
+    -DGGML_SSE42=ON
+    -DGGML_AVX=ON
+    -DGGML_AVX2=ON
+    -DGGML_FMA=ON
+    -DGGML_F16C=ON
+    -DGGML_BMI2=ON
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rust_target: x86_64-pc-windows-gnu
+            rust_out: rust-ffi/target/x86_64-pc-windows-gnu/release
+            app: encre.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install MinGW
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install mingw -y --no-progress
+
+      - name: Build Encre
+        env:
+          CGO_ENABLED: 1
+        run: |
+          bash scripts/build-rust-ffi.sh ${{ matrix.rust_target }}
+          mkdir -p lib
+          cp ${{ matrix.rust_out }}/libencre_ffi.a lib/
+          if [ "$RUNNER_OS" = Windows ]; then
+            go build -ldflags=-H=windowsgui -o ${{ matrix.app }} .
+          else
+            go build -o ${{ matrix.app }} .
+          fi
+
+      # The runner's GPU offers OpenGL 1.1, Fyne needs 2.1: Mesa's software renderer next to the
+      # executable is loaded in its place.
+      - name: Software OpenGL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tag = (Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest).tag_name
+          Invoke-WebRequest "https://github.com/pal1000/mesa-dist-win/releases/download/$tag/mesa3d-$tag-release-msvc.7z" -OutFile mesa.7z
+          7z x mesa.7z -omesa -y | Out-Null
+          Copy-Item mesa/x64/*.dll .
+
+      - name: Drive the settings window (macOS)
+        if: runner.os == 'macOS'
+        run: bash scripts/ui-smoke/macos.sh ./encre smoke-out
+
+      - name: Drive the settings window (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/ui-smoke/windows.ps1 -App ./encre.exe -Out smoke-out
+
+      - name: Summary
+        if: always()
+        run: cat smoke-out/results.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "no results" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-smoke-${{ runner.os }}
+          path: smoke-out/

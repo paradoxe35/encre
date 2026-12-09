@@ -6,12 +6,14 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/data/binding"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/paradoxe35/encre/internal/config"
 	"github.com/paradoxe35/encre/internal/history"
 	"github.com/paradoxe35/encre/internal/input"
 	"github.com/paradoxe35/encre/internal/logger"
+	"github.com/paradoxe35/encre/internal/overlay"
 	"github.com/paradoxe35/encre/internal/permissions"
 	"github.com/paradoxe35/encre/internal/stt"
 	updater "github.com/paradoxe35/go-updater"
@@ -113,11 +115,19 @@ type MainWindow struct {
 
 	onShowCallback func()
 	onHideCallback func()
+	// closeIntercept is what closing does, which the title bar's close button and Ctrl+W do too.
+	closeIntercept func()
+	frameless      bool
+	glass          *windowGlass
 }
 
 func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHotkeyManager, appUpdater Updater) *MainWindow {
-	window := app.NewWindow("Encre")
-	window.Resize(fyne.NewSize(windowWidth, windowHeight))
+	window, frameless := settingsWindow(app)
+	height := float32(windowHeight)
+	if frameless {
+		height += titleBarHeight
+	}
+	window.Resize(fyne.NewSize(windowWidth, height))
 	window.SetFixedSize(true)
 	window.CenterOnScreen()
 	window.SetIcon(app.Icon())
@@ -130,6 +140,7 @@ func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHot
 		config:           cfg,
 		hotkeyManager:    hotkeyManager,
 		permissionPrompt: prompt,
+		frameless:        frameless,
 	}
 	if appUpdater != nil {
 		mw.updates = newUpdatePanel(appUpdater)
@@ -149,7 +160,13 @@ func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHot
 	mw.rootContainer = container.NewStack(mw.mainContent, prompt.root)
 	// The window paints its own background, padding included, since the theme's is see-through.
 	window.SetPadded(false)
-	window.SetContent(container.NewStack(newThemedFill(colorNameWindow, "", 0), container.NewPadded(mw.rootContainer)))
+	var bar fyne.CanvasObject
+	if frameless {
+		bar = newTitleBar(app.Icon(), "Encre", mw.beginDrag, mw.minimize, mw.requestClose)
+	}
+	mw.glass = newWindowGlass(window, frameless)
+	window.SetContent(mw.glass.dress(bar, mw.rootContainer))
+	mw.addCloseShortcut(window.Canvas())
 	mw.initializing = false
 
 	return mw
@@ -372,7 +389,8 @@ func (w *MainWindow) ShowUpdates() {
 }
 
 func (w *MainWindow) ShowWindow() {
-	w.Show()
+	onNative(w.Window, overlay.Restore)
+	w.glass.show(w.Show)
 	// Must run after Show: the Dock entry activates the app, which otherwise leaves it frontmost and empty.
 	if w.onShowCallback != nil {
 		w.onShowCallback()
@@ -387,9 +405,57 @@ func (w *MainWindow) ShowWindow() {
 func (w *MainWindow) HideWindow() {
 	w.stopCaptures()
 	w.Hide()
+	w.glass.hidden()
 	if w.onHideCallback != nil {
 		w.onHideCallback()
 	}
+}
+
+// SetCloseIntercept also sets what the title bar's close button and Ctrl+W do.
+func (w *MainWindow) SetCloseIntercept(intercept func()) {
+	w.closeIntercept = intercept
+	w.Window.SetCloseIntercept(intercept)
+}
+
+func (w *MainWindow) requestClose() {
+	if w.closeIntercept != nil {
+		w.closeIntercept()
+		return
+	}
+	w.HideWindow()
+}
+
+// A focused entry keeps the shortcut to itself, so it only closes from elsewhere in the window.
+func (w *MainWindow) addCloseShortcut(to interface {
+	AddShortcut(fyne.Shortcut, func(fyne.Shortcut))
+}) {
+	to.AddShortcut(closeShortcut, func(fyne.Shortcut) { w.requestClose() })
+}
+
+func (w *MainWindow) beginDrag() {
+	onNative(w.Window, overlay.BeginDrag)
+}
+
+func (w *MainWindow) minimize() {
+	w.stopCaptures()
+	onNative(w.Window, overlay.Minimize)
+}
+
+var closeShortcut = &desktop.CustomShortcut{KeyName: fyne.KeyW, Modifier: fyne.KeyModifierShortcutDefault}
+
+// settingsWindow is frameless wherever the window can still be moved, else it keeps the native frame.
+func settingsWindow(app fyne.App) (fyne.Window, bool) {
+	drv, ok := app.Driver().(desktop.Driver)
+	if !ok {
+		return app.NewWindow("Encre"), false
+	}
+	// Made first as it starts the window system, which Frameless asks; on Wayland it is left unused.
+	window := drv.CreateSplashWindow()
+	if !overlay.Frameless() {
+		return app.NewWindow("Encre"), false
+	}
+	window.SetTitle("Encre")
+	return window, true
 }
 
 func (w *MainWindow) SetShowHideCallbacks(onShow func(), onHide func()) {

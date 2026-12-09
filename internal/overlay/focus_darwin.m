@@ -88,6 +88,50 @@ void encre_overlay_panel(uintptr_t window, int x, int y, int width, int height, 
     }
 }
 
+// A borderless window has no minimize button, so the Window menu's Minimize and Zoom, which press
+// it, only beep; Minimize is made to minimize, and Zoom, for a window of fixed size, does nothing.
+static void encre_frame_perform_minimize(id self, SEL _cmd, id sender) { [self miniaturize:sender]; }
+static void encre_frame_ignore(id self, SEL _cmd, id sender) {}
+
+static void encre_frame_adopt(NSWindow* w) {
+    static Class frameless = Nil;
+    if (frameless == Nil) {
+        frameless = objc_allocateClassPair(object_getClass(w), "EncreFramelessWindow", 0);
+        class_addMethod(frameless, @selector(performMiniaturize:), (IMP)encre_frame_perform_minimize, "v@:@");
+        class_addMethod(frameless, @selector(performZoom:), (IMP)encre_frame_ignore, "v@:@");
+        objc_registerClassPair(frameless);
+    }
+    if (object_getClass(w) != frameless) {
+        object_setClass(w, frameless);
+    }
+}
+
+// Rounds and glazes an app window in place, as encre_overlay_panel does a panel.
+void encre_overlay_frame(uintptr_t window, int radius, int glass) {
+    @autoreleasepool {
+        NSWindow* w = (__bridge NSWindow*)(void*)window;
+        encre_frame_adopt(w);
+        [w setOpaque:NO];
+        [w setBackgroundColor:[NSColor clearColor]];
+        NSView* view = [w contentView];
+        [view setWantsLayer:YES];
+        [[view layer] setCornerRadius:radius];
+        [[view layer] setMasksToBounds:YES];
+        // A radius of 0 turns the window's blur off for good, so a solid window is left alone.
+        if (glass) {
+            encre_overlay_blur(w, 24);
+        }
+        [w setHasShadow:YES];
+        [w invalidateShadow];
+        // The shadow follows what is drawn, and the first frame comes after this.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            [w invalidateShadow];
+        });
+        // AppKit leaves borderless windows out of the Window menu and the Dock's window list.
+        [NSApp addWindowsItem:w title:@"Encre" filename:NO];
+    }
+}
+
 static int focused_window_centre(int* x, int* y) {
     AXUIElementRef system = AXUIElementCreateSystemWide();
     AXUIElementRef app = NULL;

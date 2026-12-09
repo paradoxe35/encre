@@ -126,6 +126,24 @@ static void encre_overlay_unshape(Display* display, Window window) {
     XShapeCombineMask(display, window, ShapeBounding, 0, 0, None, ShapeSet);
 }
 
+// A blur behind the window would show past smooth corners, so only plain glass goes unshaped.
+static void encre_overlay_corners(Display* display, Window window, int width, int height, int radius, int glass) {
+    if (glass && encre_overlay_compositing(display) && !encre_overlay_blurs(display)) {
+        encre_overlay_unshape(display, window);
+    } else {
+        encre_overlay_round(display, window, width, height, radius);
+    }
+    encre_overlay_blur(display, window, glass);
+}
+
+static void encre_overlay_frame(Display* display, Window window, int radius, int glass) {
+    XWindowAttributes attributes;
+    if (XGetWindowAttributes(display, window, &attributes)) {
+        encre_overlay_corners(display, window, attributes.width, attributes.height, radius, glass);
+        XFlush(display);
+    }
+}
+
 static void encre_overlay_opacity(Display* display, Window window, unsigned long opacity) {
     Atom property = XInternAtom(display, "_NET_WM_WINDOW_OPACITY", False);
     if (opacity == 0xffffffffUL) {
@@ -282,14 +300,16 @@ func Panel(window uintptr, frame image.Rectangle, look Look) {
 	C.encre_overlay_panel_state(display, handle)
 	C.encre_overlay_keep_picture(display, handle)
 	C.XMoveResizeWindow(display, handle, C.int(frame.Min.X), C.int(frame.Min.Y), C.uint(frame.Dx()), C.uint(frame.Dy()))
-	// A blur behind the window would show past smooth corners, so only plain glass goes unshaped.
-	if look.Glass && C.encre_overlay_compositing(display) != 0 && C.encre_overlay_blurs(display) == 0 {
-		C.encre_overlay_unshape(display, handle)
-	} else {
-		C.encre_overlay_round(display, handle, C.int(frame.Dx()), C.int(frame.Dy()), C.int(look.Radius))
-	}
-	C.encre_overlay_blur(display, handle, boolInt(look.Glass))
+	C.encre_overlay_corners(display, handle, C.int(frame.Dx()), C.int(frame.Dy()), C.int(look.Radius), boolInt(look.Glass))
 	C.XFlush(display)
+}
+
+// Shape rounds and glazes an app window as Panel does a panel, leaving its place and kind alone.
+func Shape(window uintptr, look Look) {
+	if window == 0 || glfw.GetPlatform() != glfw.PlatformX11 {
+		return
+	}
+	C.encre_overlay_frame((*C.Display)(unsafe.Pointer(glfw.GetX11Display())), C.Window(window), C.int(look.Radius), boolInt(look.Glass))
 }
 
 // Corner is the radius asked for: X11 cuts it from the window.

@@ -778,7 +778,12 @@ func (c *AnswerCard) setOpacity(opacity float64) {
 }
 
 func (c *AnswerCard) onNative(run func(handle uintptr)) {
-	native, ok := c.window.(driver.NativeWindow)
+	onNative(c.window, run)
+}
+
+// onNative runs with the window's native handle, which is 0 before the window is first shown.
+func onNative(window fyne.Window, run func(handle uintptr)) {
+	native, ok := window.(driver.NativeWindow)
 	if !ok {
 		return
 	}
