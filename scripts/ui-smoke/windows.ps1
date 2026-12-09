@@ -191,7 +191,10 @@ Set-ItemProperty -Path $key -Name EnableTransparency -Value 0 -Type DWord
 $r = Rect
 [W]::Click($r.R - 26, $r.T + 20); [void](WaitGone)
 Relaunch
-if (WaitShown) { Start-Sleep 2; Shot '04-transparency-off'; Info "Transparency effects off: see 04-transparency-off.png (should be solid)" }
+if (WaitShown) { Start-Sleep 2; Shot '04-transparency-off'; Info "Transparency effects off: see 04-transparency-off.png (should be solid)" } else {
+  Shot '04-not-shown'
+  Fail "the window did not show again with Transparency effects off (alive: $(Alive))"
+}
 Set-ItemProperty -Path $key -Name EnableTransparency -Value 1 -Type DWord
 
 Stop-Process -Id $script:Proc.Id -Force -ErrorAction SilentlyContinue
