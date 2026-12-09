@@ -118,7 +118,7 @@ type MainWindow struct {
 	// closeIntercept is what closing does, which the title bar's close button and Ctrl+W do too.
 	closeIntercept func()
 	frameless      bool
-	glass          *windowGlass
+	frame          *windowFrame
 }
 
 func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHotkeyManager, appUpdater Updater) *MainWindow {
@@ -164,8 +164,8 @@ func NewMainWindow(app fyne.App, cfg *config.Config, hotkeyManager *input.FFIHot
 	if frameless {
 		bar = newTitleBar(app.Icon(), "Encre", mw.beginDrag, mw.minimize, mw.requestClose)
 	}
-	mw.glass = newWindowGlass(window, frameless)
-	window.SetContent(mw.glass.dress(bar, mw.rootContainer))
+	mw.frame = newWindowFrame(window, frameless)
+	window.SetContent(mw.frame.dress(bar, mw.rootContainer))
 	mw.addCloseShortcut(window.Canvas())
 	mw.initializing = false
 
@@ -390,7 +390,7 @@ func (w *MainWindow) ShowUpdates() {
 
 func (w *MainWindow) ShowWindow() {
 	onNative(w.Window, overlay.Restore)
-	w.glass.show(w.Show)
+	w.frame.show(w.Show)
 	// Must run after Show: the Dock entry activates the app, which otherwise leaves it frontmost and empty.
 	if w.onShowCallback != nil {
 		w.onShowCallback()
@@ -405,7 +405,6 @@ func (w *MainWindow) ShowWindow() {
 func (w *MainWindow) HideWindow() {
 	w.stopCaptures()
 	w.Hide()
-	w.glass.hidden()
 	if w.onHideCallback != nil {
 		w.onHideCallback()
 	}

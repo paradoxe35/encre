@@ -8,8 +8,6 @@ void encre_frame_restore(uintptr_t window);
 */
 import "C"
 
-import "image"
-
 // Frameless reports whether a window can go without the native frame and still be moved.
 func Frameless() bool { return true }
 
@@ -31,6 +29,3 @@ func Restore(window uintptr) {
 		C.encre_frame_restore(C.uintptr_t(window))
 	}
 }
-
-// Origin is unknown here: macOS blurs behind a window itself, so nothing is placed by it.
-func Origin(uintptr) (image.Point, bool) { return image.Point{}, false }

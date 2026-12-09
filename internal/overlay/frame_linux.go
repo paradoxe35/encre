@@ -7,10 +7,6 @@ package overlay
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 
-static int encre_frame_ignore_error(Display* display, XErrorEvent* error) {
-    return 0;
-}
-
 static int encre_frame_supports(Display* display, const char* name) {
     Atom supported = XInternAtom(display, "_NET_SUPPORTED", True);
     Atom wanted = XInternAtom(display, name, True);
@@ -80,20 +76,10 @@ static void encre_frame_minimize(Display* display, Window window) {
     XFlush(display);
 }
 
-static int encre_frame_origin(Display* display, Window window, int* x, int* y) {
-    XSync(display, False);
-    XErrorHandler previous = XSetErrorHandler(encre_frame_ignore_error);
-    Window child;
-    int found = XTranslateCoordinates(display, window, DefaultRootWindow(display), 0, 0, x, y, &child);
-    XSync(display, False);
-    XSetErrorHandler(previous);
-    return found;
-}
 */
 import "C"
 
 import (
-	"image"
 	"unsafe"
 
 	"github.com/go-gl/glfw/v3.4/glfw"
@@ -125,15 +111,3 @@ func Minimize(window uintptr) {
 
 // Restore is a no-op: mapping a minimized window, as showing it does, restores it.
 func Restore(uintptr) {}
-
-// Origin is the window's top-left corner on the screen, in pixels.
-func Origin(window uintptr) (image.Point, bool) {
-	if window == 0 || !Frameless() {
-		return image.Point{}, false
-	}
-	var x, y C.int
-	if C.encre_frame_origin(x11Display(), C.Window(window), &x, &y) == 0 {
-		return image.Point{}, false
-	}
-	return image.Pt(int(x), int(y)), true
-}

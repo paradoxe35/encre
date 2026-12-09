@@ -10,7 +10,7 @@ on:
     paths:
       - ui/title_bar.go
       - ui/window.go
-      - ui/window_glass.go
+      - ui/window_frame.go
       - internal/overlay/**
       - scripts/ui-smoke/**
       - .github/workflows/ui-smoke.yml

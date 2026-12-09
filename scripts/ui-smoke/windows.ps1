@@ -184,26 +184,8 @@ if (-not (WaitShown)) { Fail "relaunch after Ctrl+W did not show the window" }
 Start-Sleep 1
 Shot '03-shown-again'
 
-# The backdrop is chosen when the window is built, so Encre is started again with Transparency effects off.
-# New-Item -Force would recreate the key empty, which sends Fyne's theme watcher into a loop: it is only made when missing.
-$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-if (-not (Test-Path $key)) { New-Item -Path $key | Out-Null }
-Stop-Process -Id $script:Proc.Id -Force -ErrorAction SilentlyContinue
-$script:Proc.WaitForExit(10000) | Out-Null
-Set-ItemProperty -Path $key -Name EnableTransparency -Value 0 -Type DWord
-$script:Proc = Start-Process -FilePath $App -PassThru
-$script:Hwnd = [IntPtr]::Zero
-if (WaitShown) {
-  Start-Sleep 2; Shot '04-transparency-off'
-  Pass "a fresh launch with Transparency effects off shows the window: see 04-transparency-off.png (should be solid)"
-} else {
-  Shot '04-not-shown'
-  Fail "a fresh launch with Transparency effects off did not show the window (alive: $(Alive))"
-}
-Set-ItemProperty -Path $key -Name EnableTransparency -Value 1 -Type DWord
-
 Stop-Process -Id $script:Proc.Id -Force -ErrorAction SilentlyContinue
 Copy-Item -Path (Join-Path $env:USERPROFILE '.encre\logs\*') -Destination $Out -ErrorAction SilentlyContinue
 Note ""
-Note "Screenshots to judge by eye: 01-open (no title bar, frost), 02-dragged (frost still lined up with the desktop), 03-shown-again, 04-transparency-off."
+Note "Screenshots to judge by eye: 01-open (no title bar, solid), 02-dragged, 03-shown-again."
 exit $script:Failed

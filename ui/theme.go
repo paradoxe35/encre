@@ -10,16 +10,13 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// Fyne clears windows with the app background, kept transparent for glass, so the settings window paints
-// its own: a frame and the sheet its content sits on, the glass ones tints over the desktop.
+// Fyne clears windows with the app background, kept transparent for the answer card's glass, so the
+// settings window paints its own: a solid frame and the sheet its content sits on.
 const (
-	colorNameChrome      fyne.ThemeColorName = "encreChrome"
-	colorNameChromeGlass fyne.ThemeColorName = "encreChromeGlass"
-	colorNameChromeSharp fyne.ThemeColorName = "encreChromeSharp"
-	colorNameChromeEdge  fyne.ThemeColorName = "encreChromeEdge"
-	colorNameSheet       fyne.ThemeColorName = "encreSheet"
-	colorNameSheetGlass  fyne.ThemeColorName = "encreSheetGlass"
-	colorNameSheetEdge   fyne.ThemeColorName = "encreSheetEdge"
+	colorNameChrome     fyne.ThemeColorName = "encreChrome"
+	colorNameChromeEdge fyne.ThemeColorName = "encreChromeEdge"
+	colorNameSheet      fyne.ThemeColorName = "encreSheet"
+	colorNameSheetEdge  fyne.ThemeColorName = "encreSheetEdge"
 )
 
 // sizeNameCardLink is the answer card's text size, which its links take from the app theme.
@@ -64,7 +61,7 @@ func (t *appTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) co
 		return color.Transparent
 	case colorNameSheet:
 		name = theme.ColorNameBackground
-	case colorNameChrome, colorNameChromeGlass, colorNameChromeSharp, colorNameChromeEdge, colorNameSheetGlass, colorNameSheetEdge:
+	case colorNameChrome, colorNameChromeEdge, colorNameSheetEdge:
 		return windowColor(name, variant)
 	case theme.ColorNameHyperlink:
 		if look := cardLinks.Load(); look != nil {
@@ -95,14 +92,8 @@ func windowColor(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Colo
 	switch name {
 	case colorNameChrome:
 		return pick(hex(0xebebef), hex(0x0e0e10))
-	case colorNameChromeGlass:
-		return pick(withAlpha(hex(0xf2f2f5), 0.86), withAlpha(hex(0x141416), 0.8))
-	case colorNameChromeSharp:
-		return pick(withAlpha(hex(0xf2f2f5), 0.96), withAlpha(hex(0x141416), 0.96))
 	case colorNameChromeEdge:
 		return pick(withAlpha(hex(0x000000), 0.12), withAlpha(hex(0xffffff), 0.12))
-	case colorNameSheetGlass:
-		return pick(withAlpha(hex(0xffffff), 0.5), withAlpha(hex(0x000000), 0.12))
 	case colorNameSheetEdge:
 		return pick(withAlpha(hex(0x000000), 0.06), withAlpha(hex(0xffffff), 0.06))
 	}

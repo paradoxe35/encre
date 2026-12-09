@@ -121,20 +121,6 @@ func (s Spot) Frame(width, height int) image.Rectangle {
 	return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(width, height))}
 }
 
-// ScreenAt is the bounds of the monitor holding p, else of the primary one, in screen pixels.
-func ScreenAt(p image.Point) (image.Rectangle, bool) {
-	screens := attachedScreens()
-	if len(screens) == 0 {
-		return image.Rectangle{}, false
-	}
-	for _, s := range screens {
-		if p.In(s.bounds) {
-			return s.bounds, true
-		}
-	}
-	return screens[0].bounds, true
-}
-
 // attachedScreens lists the monitors in GLFW's virtual coordinates, primary first.
 func attachedScreens() []screen {
 	var screens []screen
