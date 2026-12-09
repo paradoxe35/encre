@@ -189,9 +189,10 @@ const unsetHotkeyText = "Click 'Capture' to set"
 
 func NewHotkeyCapture(binding binding.String) *HotkeyCapture {
 	h := &HotkeyCapture{
-		binding:     binding,
-		pressedKeys: make(map[string]bool),
-		modifiers:   make(map[fyne.KeyModifier]bool),
+		binding:      binding,
+		pressedKeys:  make(map[string]bool),
+		lastScancode: -1,
+		modifiers:    make(map[fyne.KeyModifier]bool),
 	}
 
 	h.displayLabel = widget.NewLabel("")

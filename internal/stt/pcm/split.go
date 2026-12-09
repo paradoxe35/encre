@@ -15,9 +15,16 @@ func Split(pcm []byte, limit, sampleRate int) [][]byte {
 	if limit <= 0 || len(pcm) <= limit {
 		return [][]byte{pcm}
 	}
+	// Services refuse a piece much under a second, so the last one is never left shorter.
+	shortest := sampleRate * bytesPerSample
 	var pieces [][]byte
 	for len(pcm) > limit {
-		cut := quietest(pcm, limit, sampleRate)
+		end := limit
+		if rest := len(pcm) - limit; rest < shortest {
+			end = max(len(pcm)-shortest, limit/2)
+			end -= end % bytesPerSample
+		}
+		cut := quietest(pcm, end, sampleRate)
 		pieces = append(pieces, pcm[:cut])
 		pcm = pcm[cut:]
 	}

@@ -78,6 +78,23 @@ func adoptWithin(holder, within *widget.RichText, outer fyne.Scrollable, segment
 
 var bareAddress = regexp.MustCompile(`https?://[^\s<>"'` + "`" + `]+`)
 
+// trimAddress drops the punctuation a sentence puts after an address, but keeps a closing bracket
+// the address opened itself, as Wikipedia's .../Go_(programming_language) does.
+func trimAddress(match string) string {
+	for {
+		trimmed := strings.TrimRight(match, ".,;:!?'\"")
+		closing := strings.LastIndexAny(trimmed, ")]}")
+		if closing != len(trimmed)-1 || closing < 0 {
+			return trimmed
+		}
+		open := map[byte]byte{')': '(', ']': '[', '}': '{'}[trimmed[closing]]
+		if strings.Count(trimmed, string(open)) >= strings.Count(trimmed, string(trimmed[closing])) {
+			return trimmed
+		}
+		match = trimmed[:closing]
+	}
+}
+
 // linked makes the addresses in running text tappable, as models often cite sources bare; code keeps its text.
 func linked(text *widget.TextSegment) []widget.RichTextSegment {
 	if !text.Style.Inline || text.Style.TextStyle.Monospace {
@@ -87,7 +104,7 @@ func linked(text *widget.TextSegment) []widget.RichTextSegment {
 	rest := text.Text
 	for _, span := range bareAddress.FindAllStringIndex(text.Text, -1) {
 		match := text.Text[span[0]:span[1]]
-		address := strings.TrimRight(match, ".,;:!?)]}'\"")
+		address := trimAddress(match)
 		target, err := url.Parse(address)
 		if err != nil || target.Host == "" {
 			continue

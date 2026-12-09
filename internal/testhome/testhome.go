@@ -2,6 +2,7 @@
 package testhome
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -16,4 +17,18 @@ func Use(t testing.TB) string {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	return home
+}
+
+// Isolate gives a whole test binary a temporary home from TestMain, so a test that saves or seals
+// a key without asking for its own home still never touches the user's.
+func Isolate() (restore func()) {
+	home, err := os.MkdirTemp("", "encre-test-home-")
+	if err != nil {
+		panic(err)
+	}
+	for _, name := range []string{"HOME", "USERPROFILE"} {
+		os.Setenv(name, home)
+	}
+	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	return func() { os.RemoveAll(home) }
 }

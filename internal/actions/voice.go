@@ -272,9 +272,13 @@ func (d *Voice) settle() {
 	}
 }
 
+// A take still held is ended with the service, so the first press after a resume starts a new one.
 func (d *Voice) Close() {
 	d.audio.Close()
 	d.service.Close()
+	d.mu.Lock()
+	d.recording = ""
+	d.mu.Unlock()
 }
 
 func (d *Voice) fail(kind config.ActionKind, err error) {
