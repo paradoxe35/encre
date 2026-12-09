@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"runtime"
@@ -27,23 +29,82 @@ const secretKeyFile = "secret.key"
 var secretMu sync.Mutex
 
 // secretKey is read from disk each time: tests and the app each point HOME at their own directory.
+// It is made only when there is none, and never replaced: a new key would leave every key sealed
+// with the old one unreadable for good, so a file that cannot be read is an error, not a reason.
 func secretKey() ([]byte, error) {
 	secretMu.Lock()
 	defer secretMu.Unlock()
 
 	path := utils.AppHomeDir(secretKeyFile)
-	if key, err := os.ReadFile(path); err == nil && len(key) == 32 {
-		return key, nil
+	key, err := readSecretKey(path)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return key, err
 	}
-	key := make([]byte, 32)
+
+	key = make([]byte, 32)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	if err := utils.WriteFileAtomic(path, key, 0o600); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+secretKeyFile+".tmp-*")
+	if err != nil {
 		return nil, err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(key)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	_ = utils.MakePrivate(tmp.Name())
+	// A link, unlike a rename, refuses to replace: a second copy of Encre starting at the same
+	// moment keeps the key the first one made.
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return readSecretKey(path)
+		}
+		// Some filesystems have no links; creating it exclusively still never replaces one.
+		return createSecretKey(path, key)
+	}
+	return key, nil
+}
+
+func createSecretKey(path string, key []byte) ([]byte, error) {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return readSecretKey(path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	_, err = file.Write(key)
+	if err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(path)
+		return nil, err
+	}
+	return key, nil
+}
+
+func readSecretKey(path string) ([]byte, error) {
+	key, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(key) != 32 {
+		return nil, fmt.Errorf("%s holds %d bytes, not a key; it is left as it is", path, len(key))
 	}
 	return key, nil
 }
@@ -52,9 +113,15 @@ func secretKey() ([]byte, error) {
 // name take on macOS, Linux and Windows, so a key sealed by an older build still opens.
 func legacyKeys() [][]byte {
 	host, _ := os.Hostname()
-	hosts := []string{host, strings.TrimSuffix(host, ".local")}
-	if !strings.HasSuffix(host, ".local") {
-		hosts = append(hosts, host+".local")
+	var hosts []string
+	for _, name := range append([]string{host}, otherHostnames()...) {
+		if name == "" {
+			continue
+		}
+		hosts = append(hosts, name, strings.TrimSuffix(name, ".local"))
+		if !strings.HasSuffix(name, ".local") {
+			hosts = append(hosts, name+".local")
+		}
 	}
 	users := []string{os.Getenv("USER"), os.Getenv("USERNAME"), ""}
 	if current, err := user.Current(); err == nil {
@@ -156,6 +223,24 @@ func open(key, ciphertext []byte) (string, error) {
 	}
 	return string(plaintext), nil
 }
+
+// macOS keeps several names besides the one the network last gave it, and the hostname a key
+// was sealed under was often one of them.
+var otherHostnames = sync.OnceValue(func() []string {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	var names []string
+	for _, kind := range []string{"LocalHostName", "HostName", "ComputerName"} {
+		out, err := exec.Command("scutil", "--get", kind).Output()
+		name := strings.TrimSpace(string(out))
+		if err != nil || name == "" {
+			continue
+		}
+		names = append(names, name, strings.ReplaceAll(name, " ", "-"))
+	}
+	return names
+})
 
 // resealLegacyKeys seals again with the stored key every key an older build sealed with the
 // hostname, so it keeps opening once the hostname changes. It reports whether any was.

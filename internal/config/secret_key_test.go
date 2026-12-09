@@ -104,3 +104,74 @@ func TestAKeySealedTheOldWayStillOpensWhereItWasSealed(t *testing.T) {
 		t.Fatalf("got %q, legacy %v, %v", plain, legacy, err)
 	}
 }
+
+// A key file that cannot be read is an error: replacing it would lose every key sealed with it.
+func TestAnUnreadableKeyFileIsNeverReplaced(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs POSIX modes that bind the user")
+	}
+	testhome.Use(t)
+	sealed, err := EncryptAPIKey("sk-keep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := utils.AppHomeDir(secretKeyFile)
+	before, _ := os.ReadFile(path)
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := DecryptAPIKey(sealed); err == nil {
+		t.Error("an unreadable key file still opened the key")
+	}
+	if _, err := EncryptAPIKey("sk-other"); err == nil {
+		t.Error("a key was sealed though the key file could not be read")
+	}
+
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Fatal("the key file was replaced")
+	}
+	if got, err := DecryptAPIKey(sealed); err != nil || got != "sk-keep" {
+		t.Fatalf("once readable again the key is %q, %v", got, err)
+	}
+}
+
+func TestAKeyFileOfTheWrongSizeIsLeftAlone(t *testing.T) {
+	testhome.Use(t)
+	utils.EnsureAppHomeDir()
+	path := utils.AppHomeDir(secretKeyFile)
+	if err := os.WriteFile(path, []byte("edited\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := EncryptAPIKey("sk"); err == nil {
+		t.Error("sealed with a key file that holds no key")
+	}
+	if got, _ := os.ReadFile(path); string(got) != "edited\n" {
+		t.Fatalf("the key file became %q", got)
+	}
+}
+
+// Another copy of Encre may make the key first; this one then uses it.
+func TestAKeyFileAnotherCopyMadeIsUsed(t *testing.T) {
+	testhome.Use(t)
+	utils.EnsureAppHomeDir()
+	theirs := make([]byte, 32)
+	if _, err := io.ReadFull(rand.Reader, theirs); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(utils.AppHomeDir(secretKeyFile), theirs, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := secretKey(); err != nil || string(got) != string(theirs) {
+		t.Fatalf("got a different key, %v", err)
+	}
+	if _, err := createSecretKey(utils.AppHomeDir(secretKeyFile), make([]byte, 32)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(utils.AppHomeDir(secretKeyFile)); string(got) != string(theirs) {
+		t.Fatal("creating the key replaced the one another copy made")
+	}
+}
