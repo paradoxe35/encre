@@ -41,7 +41,8 @@ func (b *titleBar) CreateRenderer() fyne.WidgetRenderer {
 	name.Truncation = fyne.TextTruncateEllipsis
 
 	controls := container.NewHBox(
-		newChromeButton(theme.WindowMinimizeIcon(), "Minimize", false, b.minimize),
+		// A centred bar: Fyne's minimize icon sits at the bottom of its box, below the cross.
+		newChromeButton(theme.ContentRemoveIcon(), "Minimize", false, b.minimize),
 		newChromeButton(theme.WindowCloseIcon(), "Close", true, b.close),
 	)
 	bar := container.NewBorder(nil, nil, container.NewCenter(icon), container.NewCenter(controls), name)
