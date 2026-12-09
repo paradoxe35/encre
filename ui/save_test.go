@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -307,17 +308,29 @@ func refuseStartOnLogin(t *testing.T) {
 }
 
 // queuedDriver runs fyne.Do later, as the running app does on its own thread; the test driver runs it at once.
+// Timers queue work from their own goroutines, so the queue is locked.
 type queuedDriver struct {
 	fyne.Driver
+	mu    sync.Mutex
 	queue []func()
 }
 
-func (d *queuedDriver) DoFromGoroutine(run func(), _ bool) { d.queue = append(d.queue, run) }
+func (d *queuedDriver) DoFromGoroutine(run func(), _ bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.queue = append(d.queue, run)
+}
 
 func (d *queuedDriver) drain() {
-	for len(d.queue) > 0 {
+	for {
+		d.mu.Lock()
+		if len(d.queue) == 0 {
+			d.mu.Unlock()
+			return
+		}
 		run := d.queue[0]
 		d.queue = d.queue[1:]
+		d.mu.Unlock()
 		run()
 	}
 }

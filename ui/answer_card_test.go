@@ -179,14 +179,18 @@ func TestTheWheelScrollsAnAnswerThatOutgrewTheCard(t *testing.T) {
 	}
 }
 
+// streamInto runs Fyne's queued work on the test's goroutine, as the app does on its own thread:
+// the test driver would run a scroll's fade timer on the timer's goroutine, racing the renders.
 func streamInto(t *testing.T) (*AnswerCard, func(paragraphs int, done bool)) {
 	t.Helper()
-	card, _ := newCard(t)
+	card, app := newCard(t)
 	var batch func()
 	card.later = func(_ time.Duration, run func()) { batch = run }
 	update, _, _ := card.Open("q", "", func() {})
+	queue := queueFyneDo(t, app)
 	return card, func(paragraphs int, done bool) {
 		update(strings.Repeat("A long paragraph that keeps going. ", paragraphs), done)
+		queue.drain()
 		if !done {
 			batch()
 		}
