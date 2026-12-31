@@ -19,7 +19,7 @@ func (w *MainWindow) newAskEditor(ask config.OperationConfig) *askEditor {
 	editor := &askEditor{
 		memory:     w.dirtyEntry(),
 		tools:      w.dirtyCheck("Let Ask look things up", ask.Tools),
-		screenshot: w.dirtyCheck("Include a screenshot", ask.Screenshot),
+		screenshot: w.dirtyCheck("Let Ask request a screenshot", ask.Screenshot),
 	}
 	editor.memory.SetText(strconv.Itoa(ask.Remembered() + 1))
 	editor.memory.Validator = validateMemory
@@ -27,7 +27,7 @@ func (w *MainWindow) newAskEditor(ask config.OperationConfig) *askEditor {
 }
 
 func (a *askEditor) items(w *MainWindow) []*widget.FormItem {
-	screenshotHint := "Capture the active display and send it with Ask"
+	screenshotHint := "Ask can capture the active display when it needs visual context; it captures only when requested."
 	if runtime.GOOS == "darwin" {
 		screenshotHint += "; requires screen-recording permission"
 	}

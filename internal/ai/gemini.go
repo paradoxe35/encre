@@ -99,12 +99,6 @@ func (generateContent) request(ctx context.Context, target endpoint, prompt Prom
 		Contents:          contents,
 		GenerationConfig:  geminiConfig{Temperature: target.temperature},
 	}
-	if len(prompt.Image) > 0 {
-		last := &body.Contents[len(body.Contents)-1]
-		last.Parts = append(last.Parts, geminiPart{InlineData: &geminiInlineData{
-			MIMEType: "image/png", Data: base64.StdEncoding.EncodeToString(prompt.Image),
-		}})
-	}
 	if len(prompt.Tools) > 0 {
 		declarations := make([]geminiFunction, len(prompt.Tools))
 		for i, tool := range prompt.Tools {
@@ -118,15 +112,20 @@ func (generateContent) request(ctx context.Context, target endpoint, prompt Prom
 	}
 	for _, step := range prompt.Steps {
 		calls := make([]geminiPart, len(step.Calls))
-		results := make([]geminiPart, len(step.Results))
+		var results []geminiPart
 		for i, call := range step.Calls {
 			calls[i] = geminiPart{
 				FunctionCall:     &geminiCall{ID: call.ID, Name: call.Name, Args: call.arguments()},
 				ThoughtSignature: call.signature,
 			}
-			results[i] = geminiPart{FunctionResponse: &geminiResult{
+			results = append(results, geminiPart{FunctionResponse: &geminiResult{
 				ID: call.ID, Name: call.Name, Response: map[string]string{"result": step.Results[i]},
-			}}
+			}})
+			if image := step.imageForResult(i); len(image) > 0 {
+				results = append(results, geminiPart{InlineData: &geminiInlineData{
+					MIMEType: "image/png", Data: base64.StdEncoding.EncodeToString(image),
+				}})
+			}
 		}
 		body.Contents = append(body.Contents,
 			geminiContent{Role: "model", Parts: calls},

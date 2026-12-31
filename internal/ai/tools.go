@@ -27,6 +27,14 @@ type ToolCall struct {
 type Step struct {
 	Calls   []ToolCall
 	Results []string
+	Images  [][]byte
+}
+
+func (s Step) imageForResult(index int) []byte {
+	if index >= len(s.Images) {
+		return nil
+	}
+	return s.Images[index]
 }
 
 type Reply struct {

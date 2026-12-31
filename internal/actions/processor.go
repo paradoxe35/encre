@@ -417,26 +417,19 @@ func (p *Processor) Ask(ctx context.Context, asked Question, onText, onStatus fu
 	}
 
 	cfg := p.currentConfig()
-	var screenshot []byte
-	if cfg.Operation(config.OpAsk).Screenshot {
+	askSettings := cfg.Operation(config.OpAsk)
+	askToolset := askTools(askSettings)
+	if askSettings.Screenshot {
 		p.mu.Lock()
 		capture := p.screenshot
 		p.mu.Unlock()
-		if capture == nil {
-			return "", fmt.Errorf("screenshot capture is unavailable")
-		}
-		var err error
-		screenshot, err = capture()
-		if err != nil {
-			return "", fmt.Errorf("could not capture a screenshot for Ask: %w", err)
-		}
+		askToolset = append(askToolset, screenshotTool(capture))
 	}
 	result, err := p.complete(ctx, cfg, request{
 		op:       config.OpAsk,
 		text:     question,
 		past:     p.remembered(cfg, asked.Follows),
-		tools:    askTools(cfg.Operation(config.OpAsk)),
-		image:    screenshot,
+		tools:    askToolset,
 		onText:   onText,
 		onStatus: onStatus,
 	})
@@ -468,7 +461,6 @@ type request struct {
 	text      string
 	past      []ai.Turn
 	tools     []tools.Tool
-	image     []byte
 	// onText streams the reply; without it the whole reply is waited for.
 	onText   func(string)
 	onStatus func(string)
@@ -503,7 +495,7 @@ func (p *Processor) complete(ctx context.Context, cfg *config.Config, req reques
 		"streaming", req.onText != nil,
 	)
 
-	prompt := ai.Prompt{System: systemPrompt(cfg, op, operation), History: req.past, Text: trimmed, Image: req.image}
+	prompt := ai.Prompt{System: systemPrompt(cfg, op, operation), History: req.past, Text: trimmed}
 	if op == config.OpAsk {
 		prompt.Context = askContext(time.Now())
 	}

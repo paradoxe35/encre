@@ -83,19 +83,6 @@ func (chatCompletions) request(ctx context.Context, target endpoint, prompt Prom
 		Temperature: target.temperature,
 		Stream:      stream,
 	}
-	if len(prompt.Image) > 0 {
-		last := &body.Messages[len(body.Messages)-1]
-		text, err := messageText(*last)
-		if err != nil {
-			return nil, err
-		}
-		image := chatImagePart{Type: "image_url"}
-		image.ImageURL.URL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(prompt.Image)
-		last.Content = []any{
-			chatTextPart{Type: "text", Text: text},
-			image,
-		}
-	}
 	for _, tool := range prompt.Tools {
 		body.Tools = append(body.Tools, chatTool{Type: "function", Function: chatFunction{
 			Name: tool.Name, Description: tool.Description, Parameters: tool.Parameters,
@@ -112,9 +99,20 @@ func (chatCompletions) request(ctx context.Context, target endpoint, prompt Prom
 			}}
 		}
 		body.Messages = append(body.Messages, chatMessage{Role: "assistant", ToolCalls: calls})
+		var screenshotMessages []chatMessage
 		for i, result := range step.Results {
 			body.Messages = append(body.Messages, chatMessage{Role: "tool", ToolCallID: step.Calls[i].ID, Content: result})
+			if image := step.imageForResult(i); len(image) > 0 {
+				screenshotMessages = append(screenshotMessages, chatMessage{
+					Role: "user",
+					Content: []any{
+						chatTextPart{Type: "text", Text: "Screenshot returned by the tool. Inspect it to answer the question."},
+						chatImage(image),
+					},
+				})
+			}
 		}
+		body.Messages = append(body.Messages, screenshotMessages...)
 	}
 	// "low" rather than "none": the widest range of models accept it, and some cannot stop reasoning.
 	if lowReasoning {
@@ -131,6 +129,12 @@ func (chatCompletions) request(ctx context.Context, target endpoint, prompt Prom
 		headers["Authorization"] = "Bearer " + target.apiKey
 	}
 	return newJSONRequest(ctx, target.baseURL+"/chat/completions", body, headers)
+}
+
+func chatImage(image []byte) chatImagePart {
+	part := chatImagePart{Type: "image_url"}
+	part.ImageURL.URL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(image)
+	return part
 }
 
 func (chatCompletions) decode(body []byte, reply *turn) error {

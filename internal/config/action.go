@@ -105,7 +105,7 @@ type OperationConfig struct {
 	// Memory counts the new question too; unset is DefaultMemory, and 1 remembers nothing.
 	Memory int  `json:"memory,omitempty"`
 	Tools  bool `json:"tools,omitempty"`
-	// Screenshot includes the active display with each Ask request.
+	// Screenshot offers a tool the model can call to capture the active display.
 	Screenshot bool `json:"screenshot,omitempty"`
 
 	// Empty means the default provider, so changing the default carries every operation with it.

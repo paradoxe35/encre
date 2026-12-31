@@ -48,7 +48,7 @@ type anthropicBlock struct {
 	Name      string                `json:"name,omitempty"`
 	Input     json.RawMessage       `json:"input,omitempty"`
 	ToolUseID string                `json:"tool_use_id,omitempty"`
-	Content   string                `json:"content,omitempty"`
+	Content   any                   `json:"content,omitempty"`
 	Thinking  string                `json:"thinking,omitempty"`
 	Signature string                `json:"signature,omitempty"`
 	Data      string                `json:"data,omitempty"`
@@ -143,21 +143,12 @@ func (messages) request(ctx context.Context, target endpoint, prompt Prompt, str
 		body.Temperature = &target.temperature
 	}
 	conversation := prompt.conversation("assistant")
-	for i, message := range conversation {
+	for _, message := range conversation {
 		text, err := messageText(message)
 		if err != nil {
 			return nil, err
 		}
-		content := any(text)
-		if i == len(conversation)-1 && len(prompt.Image) > 0 {
-			content = []anthropicBlock{
-				{Type: "text", Text: text},
-				{Type: "image", Source: &anthropicImageSource{
-					Type: "base64", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(prompt.Image),
-				}},
-			}
-		}
-		body.Messages = append(body.Messages, anthropicMessage{Role: message.Role, Content: content})
+		body.Messages = append(body.Messages, anthropicMessage{Role: message.Role, Content: text})
 	}
 	for _, tool := range prompt.Tools {
 		body.Tools = append(body.Tools, anthropicTool{Name: tool.Name, Description: tool.Description, InputSchema: tool.Parameters})
@@ -173,7 +164,16 @@ func (messages) request(ctx context.Context, target endpoint, prompt Prompt, str
 				calls = append(calls, thought)
 			}
 			calls = append(calls, anthropicBlock{Type: "tool_use", ID: call.ID, Name: call.Name, Input: call.arguments()})
-			results[i] = anthropicBlock{Type: "tool_result", ToolUseID: call.ID, Content: step.Results[i]}
+			content := any(step.Results[i])
+			if image := step.imageForResult(i); len(image) > 0 {
+				content = []anthropicBlock{
+					{Type: "text", Text: step.Results[i]},
+					{Type: "image", Source: &anthropicImageSource{
+						Type: "base64", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(image),
+					}},
+				}
+			}
+			results[i] = anthropicBlock{Type: "tool_result", ToolUseID: call.ID, Content: content}
 		}
 		body.Messages = append(body.Messages,
 			anthropicMessage{Role: "assistant", Content: calls},

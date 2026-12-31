@@ -79,8 +79,18 @@ type recordingProvider struct {
 
 func (r recordingProvider) Stream(_ context.Context, prompt ai.Prompt, onText func(string)) (string, error) {
 	*r.prompts = append(*r.prompts, prompt)
-	onText("answer to " + prompt.Text)
+	if onText != nil {
+		onText("answer to " + prompt.Text)
+	}
 	return "answer to " + prompt.Text, nil
+}
+func (r recordingProvider) Turn(_ context.Context, prompt ai.Prompt, onText func(string)) (ai.Reply, error) {
+	*r.prompts = append(*r.prompts, prompt)
+	answer := "answer to " + prompt.Text
+	if onText != nil {
+		onText(answer)
+	}
+	return ai.Reply{Text: answer}, nil
 }
 func (r recordingProvider) Name() string  { return "OpenAI" }
 func (r recordingProvider) Model() string { return "m" }
@@ -108,7 +118,7 @@ func ask(t *testing.T, p *Processor, question, follows string) {
 	}
 }
 
-func TestAskCapturesAndAttachesAScreenshotOnlyWhenEnabled(t *testing.T) {
+func TestAskOffersAScreenshotToolOnlyWhenEnabled(t *testing.T) {
 	p, prompts := askProcessor(t, 1)
 	captures := 0
 	p.SetScreenshotCapture(func() ([]byte, error) {
@@ -117,16 +127,17 @@ func TestAskCapturesAndAttachesAScreenshotOnlyWhenEnabled(t *testing.T) {
 	})
 
 	ask(t, p, "without screenshot", "")
-	if captures != 0 || len((*prompts)[0].Image) != 0 {
-		t.Fatal("Ask captured or sent a screenshot while the setting was off")
+	if captures != 0 || len((*prompts)[0].Tools) != 0 {
+		t.Fatal("Ask offered or captured a screenshot while the setting was off")
 	}
 
 	operation := p.currentConfig().Operation(config.OpAsk)
 	operation.Screenshot = true
 	p.currentConfig().SetOperation(config.OpAsk, operation)
 	ask(t, p, "with screenshot", "")
-	if captures != 1 || !reflect.DeepEqual((*prompts)[1].Image, []byte{1, 2, 3}) {
-		t.Fatalf("captures = %d, image sent = %v", captures, (*prompts)[1].Image)
+	offered := (*prompts)[1].Tools
+	if captures != 0 || len(offered) != 1 || offered[0].Name != "take_screenshot" {
+		t.Fatalf("captures = %d, tools offered = %+v", captures, offered)
 	}
 }
 

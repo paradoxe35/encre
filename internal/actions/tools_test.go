@@ -75,6 +75,36 @@ func TestAskRunsTheToolsTheModelCallsThenGivesItsAnswer(t *testing.T) {
 	}
 }
 
+func TestScreenshotRunsOnlyWhenCalledAndAttachesItsImageToTheNextTurn(t *testing.T) {
+	model := &scriptedModel{turns: []ai.Reply{
+		{Calls: []ai.ToolCall{call("take_screenshot")}},
+		{Text: "The active display shows a document."},
+	}}
+	captures := 0
+	tool := screenshotTool(func() ([]byte, error) {
+		captures++
+		return []byte{1, 2, 3}, nil
+	})
+
+	answer, err := converse(context.Background(), model, ai.Prompt{Text: "What is on screen?"}, []tools.Tool{tool},
+		func(string) {}, func(string) {}, func() {})
+	if err != nil || answer != "The active display shows a document." {
+		t.Fatalf("answered %q, %v", answer, err)
+	}
+	if captures != 1 {
+		t.Fatalf("screenshot captured %d times, want only the single requested capture", captures)
+	}
+	if len(model.prompts[0].Steps) != 0 {
+		t.Fatal("the initial request already carried screenshot data")
+	}
+	next := model.prompts[1].Steps[0]
+	if len(next.Results) != 1 || len(next.Images) != 1 ||
+		next.Results[0] != "Screenshot captured. Inspect the attached image." ||
+		!slices.Equal(next.Images[0], []byte{1, 2, 3}) {
+		t.Fatalf("screenshot tool result = %+v", next)
+	}
+}
+
 func TestOnceTheRoundsAreUsedUpTheModelMustAnswer(t *testing.T) {
 	looping := ai.Reply{Calls: []ai.ToolCall{call("unknown")}}
 	model := &scriptedModel{turns: append(slices.Repeat([]ai.Reply{looping}, maxLookupRounds), ai.Reply{Text: "Done."})}

@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
@@ -22,6 +23,30 @@ func askTools(ask config.OperationConfig) []tools.Tool {
 		return nil
 	}
 	return tools.Set()
+}
+
+func screenshotTool(capture func() ([]byte, error)) tools.Tool {
+	return tools.Tool{
+		Tool: ai.Tool{
+			Name:        "take_screenshot",
+			Description: "Capture the active display when the answer depends on what is currently visible. The screenshot will be attached to the next request for visual inspection. Do not capture it for unrelated questions.",
+			Parameters:  map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		Status: func(json.RawMessage) string { return "Taking a screenshot of the active display" },
+		RunImage: func(ctx context.Context, _ json.RawMessage) (string, []byte, error) {
+			if err := ctx.Err(); err != nil {
+				return "", nil, err
+			}
+			if capture == nil {
+				return "", nil, errors.New("screenshot capture is unavailable")
+			}
+			image, err := capture()
+			if err != nil {
+				return "", nil, err
+			}
+			return "Screenshot captured. Inspect the attached image.", image, nil
+		},
+	}
 }
 
 var systemNames = map[string]string{"darwin": "macOS", "linux": "Linux", "windows": "Windows"}
@@ -60,14 +85,14 @@ func converse(ctx context.Context, model ai.ToolUser, ask ai.Prompt, toolset []t
 		}
 
 		keepAlive()
-		results := lookUp(ctx, byName, reply.Calls, onStatus)
+		results, images := lookUp(ctx, byName, reply.Calls, onStatus)
 		keepAlive()
-		ask.Steps = append(ask.Steps, ai.Step{Calls: reply.Calls, Results: results})
+		ask.Steps = append(ask.Steps, ai.Step{Calls: reply.Calls, Results: results, Images: images})
 	}
 }
 
 // A failed or unknown call answers with why, so the model can carry on without it.
-func lookUp(ctx context.Context, byName map[string]tools.Tool, calls []ai.ToolCall, onStatus func(string)) []string {
+func lookUp(ctx context.Context, byName map[string]tools.Tool, calls []ai.ToolCall, onStatus func(string)) ([]string, [][]byte) {
 	statuses := make([]string, 0, len(calls))
 	for _, call := range calls {
 		if tool, ok := byName[call.Name]; ok {
@@ -77,6 +102,7 @@ func lookUp(ctx context.Context, byName map[string]tools.Tool, calls []ai.ToolCa
 	onStatus(strings.Join(statuses, "\n"))
 
 	results := make([]string, len(calls))
+	images := make([][]byte, len(calls))
 	var wg sync.WaitGroup
 	for i, call := range calls {
 		wg.Go(func() {
@@ -85,13 +111,25 @@ func lookUp(ctx context.Context, byName map[string]tools.Tool, calls []ai.ToolCa
 				results[i] = "There is no tool called " + call.Name + "."
 				return
 			}
-			result, err := tool.Run(ctx, call.Arguments)
+			var result string
+			var image []byte
+			var err error
+			switch {
+			case tool.RunImage != nil:
+				result, image, err = tool.RunImage(ctx, call.Arguments)
+			case tool.Run != nil:
+				result, err = tool.Run(ctx, call.Arguments)
+			default:
+				err = errors.New("the tool has no implementation")
+			}
 			if err != nil {
 				result = "The lookup failed: " + err.Error()
+				image = nil
 			}
 			results[i] = result
+			images[i] = image
 		})
 	}
 	wg.Wait()
-	return results
+	return results, images
 }

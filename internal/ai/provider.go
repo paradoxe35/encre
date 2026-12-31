@@ -12,9 +12,7 @@ type Prompt struct {
 	History []Turn
 	Text    string
 	Context string
-	// Image is an optional PNG attached to the latest user message.
-	Image []byte
-	Tools []Tool
+	Tools   []Tool
 	// ToolUse is appended to System only while Tools are sent, so a retry without them drops it too.
 	ToolUse     string
 	Steps       []Step
