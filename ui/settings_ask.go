@@ -27,7 +27,7 @@ func (w *MainWindow) newAskEditor(ask config.OperationConfig) *askEditor {
 }
 
 func (a *askEditor) items(w *MainWindow) []*widget.FormItem {
-	screenshotHint := "Ask can capture the active display when it needs visual context; it captures only when requested."
+	screenshotHint := "Capture the active display on request."
 	if runtime.GOOS == "darwin" {
 		screenshotHint += "; requires screen-recording permission"
 	}
