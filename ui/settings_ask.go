@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"runtime"
 	"strconv"
 
 	"fyne.io/fyne/v2/widget"
@@ -9,14 +10,16 @@ import (
 )
 
 type askEditor struct {
-	memory *widget.Entry
-	tools  *widget.Check
+	memory     *widget.Entry
+	tools      *widget.Check
+	screenshot *widget.Check
 }
 
 func (w *MainWindow) newAskEditor(ask config.OperationConfig) *askEditor {
 	editor := &askEditor{
-		memory: w.dirtyEntry(),
-		tools:  w.dirtyCheck("Let Ask look things up", ask.Tools),
+		memory:     w.dirtyEntry(),
+		tools:      w.dirtyCheck("Let Ask look things up", ask.Tools),
+		screenshot: w.dirtyCheck("Include a screenshot", ask.Screenshot),
 	}
 	editor.memory.SetText(strconv.Itoa(ask.Remembered() + 1))
 	editor.memory.Validator = validateMemory
@@ -24,9 +27,14 @@ func (w *MainWindow) newAskEditor(ask config.OperationConfig) *askEditor {
 }
 
 func (a *askEditor) items(w *MainWindow) []*widget.FormItem {
+	screenshotHint := "Capture the active display and send it with Ask"
+	if runtime.GOOS == "darwin" {
+		screenshotHint += "; requires screen-recording permission"
+	}
 	return []*widget.FormItem{
 		{Text: "Remembered messages", Widget: a.memory, HintText: "1: the question only; 2: plus the last exchange"},
 		{Text: "Tools", Widget: a.tools, HintText: "Web search, pages, Wikipedia, weather; no API key"},
+		{Text: "Screenshot", Widget: a.screenshot, HintText: screenshotHint},
 		widget.NewFormItem("Card style", w.answerCardStyleSelect()),
 		widget.NewFormItem("Answer text size", w.answerTextSizeSelect()),
 	}
@@ -38,6 +46,7 @@ func (a *askEditor) apply(ask *config.OperationConfig) error {
 	}
 	ask.Memory, _ = strconv.Atoi(a.memory.Text)
 	ask.Tools = a.tools.Checked
+	ask.Screenshot = a.screenshot.Checked
 	return nil
 }
 

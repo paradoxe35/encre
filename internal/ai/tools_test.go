@@ -131,7 +131,7 @@ func TestToolUseIsSentWithTheToolsAndDroppedWithThem(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body chatRequest
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		systems = append(systems, body.Messages[0].Content)
+		systems = append(systems, body.Messages[0].Content.(string))
 		if len(body.Tools) > 0 {
 			http.Error(w, `{"error":{"message":"this model does not support tools"}}`, http.StatusBadRequest)
 			return

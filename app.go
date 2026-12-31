@@ -19,6 +19,7 @@ import (
 	"github.com/paradoxe35/encre/internal/overlay"
 	"github.com/paradoxe35/encre/internal/permissions"
 	"github.com/paradoxe35/encre/internal/platform"
+	"github.com/paradoxe35/encre/internal/screen"
 	"github.com/paradoxe35/encre/internal/stt"
 	"github.com/paradoxe35/encre/ui"
 )
@@ -70,6 +71,20 @@ func NewApplication(app fyne.App, cfg *config.Config, instance *platform.Instanc
 	if err != nil {
 		return nil, fmt.Errorf("failed to create processor: %w", err)
 	}
+	processor.SetScreenshotCapture(func() ([]byte, error) {
+		var spot overlay.Spot
+		var found bool
+		done := make(chan struct{})
+		fyne.Do(func() {
+			spot, found = overlay.FindSpot()
+			close(done)
+		})
+		<-done
+		if !found {
+			return nil, fmt.Errorf("could not determine the display for Ask")
+		}
+		return screen.Capture(spot.Workarea())
+	})
 
 	hotkeyManager := input.NewFFIHotkeyManager()
 	if hotkeyManager == nil {

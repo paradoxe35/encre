@@ -171,17 +171,49 @@ func TestSavingAskKeepsItsSettingsAndRefusesBadOnes(t *testing.T) {
 
 	editor.ask.memory.SetText("5")
 	editor.ask.tools.SetChecked(true)
+	editor.ask.screenshot.SetChecked(true)
 	if err := w.applyActionSettings(); err != nil {
 		t.Fatalf("saving: %v", err)
 	}
 	ask := cfg.Operation(config.OpAsk)
-	if ask.Remembered() != 4 || !ask.Tools {
+	if ask.Remembered() != 4 || !ask.Tools || !ask.Screenshot {
 		t.Fatalf("saved %+v", ask)
 	}
 
 	editor.ask.memory.SetText("101")
 	if err := w.applyActionSettings(); err == nil {
 		t.Error("101 remembered messages were saved, past the maximum of 100")
+	}
+}
+
+func TestSavingAskScreenshotRequestsScreenRecordingAccess(t *testing.T) {
+	cfg := config.Default()
+	w := newSettingsWindow(t, cfg)
+	w.operationEditors[config.OpAsk].ask.screenshot.SetChecked(true)
+
+	requests := 0
+	previousRequest := requestScreenCaptureAccess
+	requestScreenCaptureAccess = func() bool {
+		requests++
+		return false
+	}
+	t.Cleanup(func() { requestScreenCaptureAccess = previousRequest })
+
+	w.saveSettings()
+
+	if requests != 1 {
+		t.Fatalf("screen recording permission requested %d times, want 1", requests)
+	}
+	if !cfg.Operation(config.OpAsk).Screenshot {
+		t.Fatal("screenshot setting was not saved when permission was denied")
+	}
+	if !strings.Contains(status(w), "screen-recording access is not granted") {
+		t.Fatalf("status = %q, want the missing screen-recording permission", status(w))
+	}
+
+	w.saveSettings()
+	if requests != 1 {
+		t.Fatalf("screen recording permission requested again on an unrelated save: %d", requests)
 	}
 }
 

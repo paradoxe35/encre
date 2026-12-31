@@ -102,6 +102,9 @@ type Spot struct {
 	workarea image.Rectangle
 }
 
+// Workarea is the selected display's usable area in desktop coordinates.
+func (s Spot) Workarea() image.Rectangle { return s.workarea }
+
 // FindSpot must run on the UI thread, before one of our windows takes the focus.
 func FindSpot() (Spot, bool) {
 	if !Supported() {

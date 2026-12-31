@@ -9,13 +9,18 @@ package permissions
 #import <ApplicationServices/ApplicationServices.h>
 #import <AVFoundation/AVFoundation.h>
 
-// Both checks are silent: the card on screen replaces the system prompt.
+// The accessibility preflight is silent: the card on screen replaces its system prompt.
 bool IsAccessibilityTrusted(void) {
     return AXIsProcessTrusted();
 }
 
 bool HasInputMonitoringPermission(void) {
     return CGPreflightListenEventAccess();
+}
+
+// Requesting access asks macOS to show its screen-recording permission dialog if needed.
+bool RequestScreenCaptureAccess(void) {
+    return CGRequestScreenCaptureAccess();
 }
 
 // Reading the status never prompts; only a capture request does.
@@ -57,6 +62,10 @@ func CurrentState() State {
 		InputMonitoringGranted: bool(C.HasInputMonitoringPermission()),
 		MicrophoneDenied:       bool(C.IsMicrophoneDenied()),
 	}
+}
+
+func RequestScreenCaptureAccess() bool {
+	return bool(C.RequestScreenCaptureAccess())
 }
 
 func OpenPreference(t Type) {

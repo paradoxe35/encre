@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 )
@@ -41,16 +42,23 @@ type anthropicMessage struct {
 }
 
 type anthropicBlock struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text,omitempty"`
-	ID        string          `json:"id,omitempty"`
-	Name      string          `json:"name,omitempty"`
-	Input     json.RawMessage `json:"input,omitempty"`
-	ToolUseID string          `json:"tool_use_id,omitempty"`
-	Content   string          `json:"content,omitempty"`
-	Thinking  string          `json:"thinking,omitempty"`
-	Signature string          `json:"signature,omitempty"`
-	Data      string          `json:"data,omitempty"`
+	Type      string                `json:"type"`
+	Text      string                `json:"text,omitempty"`
+	ID        string                `json:"id,omitempty"`
+	Name      string                `json:"name,omitempty"`
+	Input     json.RawMessage       `json:"input,omitempty"`
+	ToolUseID string                `json:"tool_use_id,omitempty"`
+	Content   string                `json:"content,omitempty"`
+	Thinking  string                `json:"thinking,omitempty"`
+	Signature string                `json:"signature,omitempty"`
+	Data      string                `json:"data,omitempty"`
+	Source    *anthropicImageSource `json:"source,omitempty"`
+}
+
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      string `json:"data"`
 }
 
 // anthropicThinking is a thinking or redacted_thinking block, sent back exactly as it came.
@@ -134,8 +142,22 @@ func (messages) request(ctx context.Context, target endpoint, prompt Prompt, str
 	if target.temperature != defaultTemperature {
 		body.Temperature = &target.temperature
 	}
-	for _, message := range prompt.conversation("assistant") {
-		body.Messages = append(body.Messages, anthropicMessage{Role: message.Role, Content: message.Content})
+	conversation := prompt.conversation("assistant")
+	for i, message := range conversation {
+		text, err := messageText(message)
+		if err != nil {
+			return nil, err
+		}
+		content := any(text)
+		if i == len(conversation)-1 && len(prompt.Image) > 0 {
+			content = []anthropicBlock{
+				{Type: "text", Text: text},
+				{Type: "image", Source: &anthropicImageSource{
+					Type: "base64", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(prompt.Image),
+				}},
+			}
+		}
+		body.Messages = append(body.Messages, anthropicMessage{Role: message.Role, Content: content})
 	}
 	for _, tool := range prompt.Tools {
 		body.Tools = append(body.Tools, anthropicTool{Name: tool.Name, Description: tool.Description, InputSchema: tool.Parameters})

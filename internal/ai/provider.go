@@ -12,7 +12,9 @@ type Prompt struct {
 	History []Turn
 	Text    string
 	Context string
-	Tools   []Tool
+	// Image is an optional PNG attached to the latest user message.
+	Image []byte
+	Tools []Tool
 	// ToolUse is appended to System only while Tools are sent, so a retry without them drops it too.
 	ToolUse     string
 	Steps       []Step
@@ -43,7 +45,16 @@ func (p Prompt) conversation(assistant string) []chatMessage {
 	if p.Context != "" {
 		text += "\n\n" + p.Context
 	}
-	return append(messages, chatMessage{Role: "user", Content: text})
+	last := chatMessage{Role: "user", Content: text}
+	return append(messages, last)
+}
+
+func messageText(message chatMessage) (string, error) {
+	text, ok := message.Content.(string)
+	if !ok {
+		return "", fmt.Errorf("unexpected non-text message in conversation")
+	}
+	return text, nil
 }
 
 type Provider interface {

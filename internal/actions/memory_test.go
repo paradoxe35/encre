@@ -108,6 +108,28 @@ func ask(t *testing.T, p *Processor, question, follows string) {
 	}
 }
 
+func TestAskCapturesAndAttachesAScreenshotOnlyWhenEnabled(t *testing.T) {
+	p, prompts := askProcessor(t, 1)
+	captures := 0
+	p.SetScreenshotCapture(func() ([]byte, error) {
+		captures++
+		return []byte{1, 2, 3}, nil
+	})
+
+	ask(t, p, "without screenshot", "")
+	if captures != 0 || len((*prompts)[0].Image) != 0 {
+		t.Fatal("Ask captured or sent a screenshot while the setting was off")
+	}
+
+	operation := p.currentConfig().Operation(config.OpAsk)
+	operation.Screenshot = true
+	p.currentConfig().SetOperation(config.OpAsk, operation)
+	ask(t, p, "with screenshot", "")
+	if captures != 1 || !reflect.DeepEqual((*prompts)[1].Image, []byte{1, 2, 3}) {
+		t.Fatalf("captures = %d, image sent = %v", captures, (*prompts)[1].Image)
+	}
+}
+
 func TestAskSendsAsManyEarlierQuestionsAsItIsSetToRemember(t *testing.T) {
 	for memory, want := range map[int]int{1: 0, 2: 1, 3: 2} {
 		p, prompts := askProcessor(t, memory)

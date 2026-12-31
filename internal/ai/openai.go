@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -23,9 +24,21 @@ type chatRequest struct {
 
 type chatMessage struct {
 	Role       string         `json:"role"`
-	Content    string         `json:"content"`
+	Content    any            `json:"content"`
 	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string         `json:"tool_call_id,omitempty"`
+}
+
+type chatTextPart struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type chatImagePart struct {
+	Type     string `json:"type"`
+	ImageURL struct {
+		URL string `json:"url"`
+	} `json:"image_url"`
 }
 
 type chatTool struct {
@@ -69,6 +82,19 @@ func (chatCompletions) request(ctx context.Context, target endpoint, prompt Prom
 		Messages:    append([]chatMessage{{Role: "system", Content: prompt.system()}}, prompt.conversation("assistant")...),
 		Temperature: target.temperature,
 		Stream:      stream,
+	}
+	if len(prompt.Image) > 0 {
+		last := &body.Messages[len(body.Messages)-1]
+		text, err := messageText(*last)
+		if err != nil {
+			return nil, err
+		}
+		image := chatImagePart{Type: "image_url"}
+		image.ImageURL.URL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(prompt.Image)
+		last.Content = []any{
+			chatTextPart{Type: "text", Text: text},
+			image,
+		}
 	}
 	for _, tool := range prompt.Tools {
 		body.Tools = append(body.Tools, chatTool{Type: "function", Function: chatFunction{
@@ -122,7 +148,9 @@ func (chatCompletions) decode(body []byte, reply *turn) error {
 	if err := chatStop(choice.FinishReason); err != nil {
 		return err
 	}
-	reply.write(choice.Message.Content)
+	if text, ok := choice.Message.Content.(string); ok {
+		reply.write(text)
+	}
 	for i, piece := range choice.Message.ToolCalls {
 		chatPiece(reply.call(i), piece)
 	}
@@ -147,7 +175,9 @@ func (chatCompletions) event(data []byte, reply *turn) (bool, error) {
 		return false, nil
 	}
 	choice := chunk.Choices[0]
-	reply.write(choice.Delta.Content)
+	if text, ok := choice.Delta.Content.(string); ok {
+		reply.write(text)
+	}
 	for _, piece := range choice.Delta.ToolCalls {
 		chatPiece(reply.call(chatCallIndex(piece, reply)), piece)
 	}

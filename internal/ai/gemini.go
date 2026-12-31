@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -52,11 +53,17 @@ type geminiContent struct {
 }
 
 type geminiPart struct {
-	Text             string        `json:"text,omitempty"`
-	Thought          bool          `json:"thought,omitempty"`
-	FunctionCall     *geminiCall   `json:"functionCall,omitempty"`
-	FunctionResponse *geminiResult `json:"functionResponse,omitempty"`
-	ThoughtSignature string        `json:"thoughtSignature,omitempty"`
+	Text             string            `json:"text,omitempty"`
+	InlineData       *geminiInlineData `json:"inlineData,omitempty"`
+	Thought          bool              `json:"thought,omitempty"`
+	FunctionCall     *geminiCall       `json:"functionCall,omitempty"`
+	FunctionResponse *geminiResult     `json:"functionResponse,omitempty"`
+	ThoughtSignature string            `json:"thoughtSignature,omitempty"`
+}
+
+type geminiInlineData struct {
+	MIMEType string `json:"mimeType"`
+	Data     string `json:"data"`
 }
 
 type geminiConfig struct {
@@ -83,10 +90,20 @@ type geminiReply struct {
 }
 
 func (generateContent) request(ctx context.Context, target endpoint, prompt Prompt, stream, lowReasoning bool) (*http.Request, error) {
+	contents, err := geminiContents(prompt.conversation("model"))
+	if err != nil {
+		return nil, err
+	}
 	body := geminiRequest{
 		SystemInstruction: &geminiContent{Parts: []geminiPart{{Text: prompt.system()}}},
-		Contents:          geminiContents(prompt.conversation("model")),
+		Contents:          contents,
 		GenerationConfig:  geminiConfig{Temperature: target.temperature},
+	}
+	if len(prompt.Image) > 0 {
+		last := &body.Contents[len(body.Contents)-1]
+		last.Parts = append(last.Parts, geminiPart{InlineData: &geminiInlineData{
+			MIMEType: "image/png", Data: base64.StdEncoding.EncodeToString(prompt.Image),
+		}})
 	}
 	if len(prompt.Tools) > 0 {
 		declarations := make([]geminiFunction, len(prompt.Tools))
@@ -128,12 +145,16 @@ func (generateContent) request(ctx context.Context, target endpoint, prompt Prom
 	return newJSONRequest(ctx, url, body, map[string]string{"x-goog-api-key": target.apiKey})
 }
 
-func geminiContents(messages []chatMessage) []geminiContent {
+func geminiContents(messages []chatMessage) ([]geminiContent, error) {
 	contents := make([]geminiContent, len(messages))
 	for i, message := range messages {
-		contents[i] = geminiContent{Role: message.Role, Parts: []geminiPart{{Text: message.Content}}}
+		text, err := messageText(message)
+		if err != nil {
+			return nil, err
+		}
+		contents[i] = geminiContent{Role: message.Role, Parts: []geminiPart{{Text: text}}}
 	}
-	return contents
+	return contents, nil
 }
 
 // Gemini 2 takes a thinking budget and later models a level; each refuses the other's field.
