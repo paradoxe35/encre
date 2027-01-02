@@ -67,35 +67,14 @@ type Application struct {
 
 const closeAnswerAction = "close_answer"
 
+// Let the window system process the hide before screen capture runs on another connection.
+const screenshotHideSettle = 100 * time.Millisecond
+
 func NewApplication(app fyne.App, cfg *config.Config, instance *platform.Instance) (*Application, error) {
 	processor, err := actions.NewProcessor(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create processor: %w", err)
 	}
-	processor.SetScreenshotCapture(func() ([]byte, error) {
-		var spot overlay.Spot
-		var primaryBounds image.Rectangle
-		var found bool
-		var wayland bool
-		done := make(chan struct{})
-		fyne.Do(func() {
-			wayland = overlay.NativeWayland()
-			if wayland {
-				primaryBounds, found = overlay.PrimaryDisplayBounds()
-			} else {
-				spot, found = overlay.FindSpot()
-			}
-			close(done)
-		})
-		<-done
-		if !found {
-			return nil, fmt.Errorf("could not determine the display for Ask")
-		}
-		if wayland {
-			return screen.CaptureBounds(primaryBounds)
-		}
-		return screen.Capture(spot.Workarea())
-	})
 
 	hotkeyManager := input.NewFFIHotkeyManager()
 	if hotkeyManager == nil {
@@ -132,6 +111,35 @@ func NewApplication(app fyne.App, cfg *config.Config, instance *platform.Instanc
 	application.answers.SetTextSize(cfg.AnswerCardSettings().TextSize)
 	application.answers.SetStyle(cfg.AnswerCardSettings().Style)
 	application.answers.SetHistory(func() []history.Entry { return processor.History().Recent(history.KindAsk) })
+	processor.SetScreenshotCapture(func() ([]byte, error) {
+		var spot overlay.Spot
+		var primaryBounds image.Rectangle
+		var found bool
+		var wayland bool
+		var restoreCard func()
+		application.onMain(func() {
+			wayland = overlay.NativeWayland()
+			if wayland {
+				primaryBounds, found = overlay.PrimaryDisplayBounds()
+			} else {
+				spot, found = overlay.FindSpot()
+			}
+			if found {
+				restoreCard = application.answers.HideForCapture()
+			}
+		})
+		if !found {
+			return nil, fmt.Errorf("could not determine the display for Ask")
+		}
+		if restoreCard != nil {
+			defer application.onMain(restoreCard)
+			time.Sleep(screenshotHideSettle)
+		}
+		if wayland {
+			return screen.CaptureBounds(primaryBounds)
+		}
+		return screen.Capture(spot.Workarea())
+	})
 	application.answers.SetOnAsk(func(question string) {
 		go processor.AnswerTyped(application.answers, question)
 	})

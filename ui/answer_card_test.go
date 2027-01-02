@@ -118,6 +118,66 @@ func TestClosingAnAnswerBeingWrittenStopsIt(t *testing.T) {
 	}
 }
 
+func TestHidingForCaptureKeepsTheAnswerRunningAndCanRestoreIt(t *testing.T) {
+	card, _ := newCard(t)
+	stopped := 0
+	update, _, _ := card.Open("q", "", func() { stopped++ })
+	session := card.session
+
+	restore := card.HideForCapture()
+	if restore == nil || !card.visible || card.mapped || card.session != session || stopped != 0 {
+		t.Fatalf("capture hide changed answer state: visible=%t mapped=%t session=%d stopped=%d",
+			card.visible, card.mapped, card.session, stopped)
+	}
+
+	card.rendered = time.Time{}
+	update("answer while hidden", false)
+	restore()
+	if !card.visible || !card.mapped || card.session != session || stopped != 0 ||
+		!strings.Contains(card.content.String(), "answer while hidden") {
+		t.Fatalf("capture restore lost the active answer: visible=%t mapped=%t session=%d stopped=%d content=%q",
+			card.visible, card.mapped, card.session, stopped, card.content.String())
+	}
+}
+
+type focusRequestSpy struct {
+	fyne.Window
+	requests int
+}
+
+func (w *focusRequestSpy) RequestFocus() {
+	w.requests++
+}
+
+func TestCaptureRestoreDoesNotForceWindowFocus(t *testing.T) {
+	card, _ := newCard(t)
+	answered(card, "q", "answer")
+	card.window.Canvas().Unfocus()
+
+	window := &focusRequestSpy{Window: card.window}
+	card.window = window
+	restore := card.HideForCapture()
+	restore()
+
+	if window.requests != 0 {
+		t.Fatalf("capture restore requested focus %d times, want none", window.requests)
+	}
+}
+
+func TestCaptureRestoreDoesNotReopenACardTheUserClosed(t *testing.T) {
+	card, _ := newCard(t)
+	stopped := 0
+	card.Open("q", "", func() { stopped++ })
+	restore := card.HideForCapture()
+
+	card.Hide()
+	restore()
+	if card.visible || card.mapped || stopped != 1 {
+		t.Fatalf("capture restore reopened a closed card: visible=%t mapped=%t stopped=%d",
+			card.visible, card.mapped, stopped)
+	}
+}
+
 func TestAnswerCardCopiesTheWholeAnswer(t *testing.T) {
 	card, app := newCard(t)
 	answered(card, "q", "line one\n\n- line two")
