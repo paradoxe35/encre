@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -73,15 +74,25 @@ func NewApplication(app fyne.App, cfg *config.Config, instance *platform.Instanc
 	}
 	processor.SetScreenshotCapture(func() ([]byte, error) {
 		var spot overlay.Spot
+		var primaryBounds image.Rectangle
 		var found bool
+		var wayland bool
 		done := make(chan struct{})
 		fyne.Do(func() {
-			spot, found = overlay.FindSpot()
+			wayland = overlay.NativeWayland()
+			if wayland {
+				primaryBounds, found = overlay.PrimaryDisplayBounds()
+			} else {
+				spot, found = overlay.FindSpot()
+			}
 			close(done)
 		})
 		<-done
 		if !found {
 			return nil, fmt.Errorf("could not determine the display for Ask")
+		}
+		if wayland {
+			return screen.CaptureBounds(primaryBounds)
 		}
 		return screen.Capture(spot.Workarea())
 	})

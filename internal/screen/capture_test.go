@@ -26,3 +26,9 @@ func TestSelectDisplayReportsAnUnknownWorkarea(t *testing.T) {
 		t.Fatal("expected an error for a work area outside every display")
 	}
 }
+
+func TestCaptureBoundsRejectsAnEmptyDisplay(t *testing.T) {
+	if _, err := CaptureBounds(image.Rectangle{}); err == nil {
+		t.Fatal("expected an error for empty display bounds")
+	}
+}

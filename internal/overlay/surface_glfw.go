@@ -118,6 +118,19 @@ func FindSpot() (Spot, bool) {
 	return Spot{workarea: workareaFor(screens, focus, known)}, true
 }
 
+// PrimaryDisplayBounds returns the primary display bounds in desktop coordinates.
+// On Wayland, where the active display cannot be queried, screenshots use this display.
+func PrimaryDisplayBounds() (image.Rectangle, bool) {
+	return primaryDisplayBounds(attachedScreens())
+}
+
+func primaryDisplayBounds(screens []screen) (image.Rectangle, bool) {
+	if len(screens) == 0 {
+		return image.Rectangle{}, false
+	}
+	return screens[0].bounds, true
+}
+
 // Frame aligns a window's bottom with the indicator's, so a taller one grows upwards.
 func (s Spot) Frame(width, height int) image.Rectangle {
 	origin := pillOrigin(s.workarea, width, height)

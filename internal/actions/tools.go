@@ -29,10 +29,10 @@ func screenshotTool(capture func() ([]byte, error)) tools.Tool {
 	return tools.Tool{
 		Tool: ai.Tool{
 			Name:        "take_screenshot",
-			Description: "Capture the active display when the answer depends on what is currently visible. The screenshot will be attached to the next request for visual inspection. Do not capture it for unrelated questions.",
+			Description: "Capture the active display when the answer depends on what is currently visible. On Wayland, the primary display is captured because the active display cannot be identified. The screenshot will be attached to the next request for visual inspection. Do not capture it for unrelated questions.",
 			Parameters:  map[string]any{"type": "object", "properties": map[string]any{}},
 		},
-		Status: func(json.RawMessage) string { return "Taking a screenshot of the active display" },
+		Status: func(json.RawMessage) string { return "Taking a screenshot" },
 		RunImage: func(ctx context.Context, _ json.RawMessage) (string, []byte, error) {
 			if err := ctx.Err(); err != nil {
 				return "", nil, err
