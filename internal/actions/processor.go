@@ -40,6 +40,7 @@ type Processor struct {
 	providerFactory  *ai.ProviderFactory
 	clipboardManager *input.FFIClipboardManager
 	history          *history.Store
+	screenshot       func() ([]byte, error)
 	processing       bool
 	// idle is closed when the running action ends.
 	idle      chan struct{}
@@ -143,6 +144,12 @@ func (p *Processor) SetOverlay(indicator overlay.Overlay) {
 	if previous != nil {
 		previous.Hide()
 	}
+}
+
+func (p *Processor) SetScreenshotCapture(capture func() ([]byte, error)) {
+	p.mu.Lock()
+	p.screenshot = capture
+	p.mu.Unlock()
 }
 
 func (p *Processor) overlay() overlay.Overlay {
@@ -410,11 +417,19 @@ func (p *Processor) Ask(ctx context.Context, asked Question, onText, onStatus fu
 	}
 
 	cfg := p.currentConfig()
+	askSettings := cfg.Operation(config.OpAsk)
+	askToolset := askTools(askSettings)
+	if askSettings.Screenshot {
+		p.mu.Lock()
+		capture := p.screenshot
+		p.mu.Unlock()
+		askToolset = append(askToolset, screenshotTool(capture))
+	}
 	result, err := p.complete(ctx, cfg, request{
 		op:       config.OpAsk,
 		text:     question,
 		past:     p.remembered(cfg, asked.Follows),
-		tools:    askTools(cfg.Operation(config.OpAsk)),
+		tools:    askToolset,
 		onText:   onText,
 		onStatus: onStatus,
 	})

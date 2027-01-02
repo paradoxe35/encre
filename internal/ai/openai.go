@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -23,9 +24,21 @@ type chatRequest struct {
 
 type chatMessage struct {
 	Role       string         `json:"role"`
-	Content    string         `json:"content"`
+	Content    any            `json:"content"`
 	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string         `json:"tool_call_id,omitempty"`
+}
+
+type chatTextPart struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type chatImagePart struct {
+	Type     string `json:"type"`
+	ImageURL struct {
+		URL string `json:"url"`
+	} `json:"image_url"`
 }
 
 type chatTool struct {
@@ -86,9 +99,20 @@ func (chatCompletions) request(ctx context.Context, target endpoint, prompt Prom
 			}}
 		}
 		body.Messages = append(body.Messages, chatMessage{Role: "assistant", ToolCalls: calls})
+		var screenshotMessages []chatMessage
 		for i, result := range step.Results {
 			body.Messages = append(body.Messages, chatMessage{Role: "tool", ToolCallID: step.Calls[i].ID, Content: result})
+			if image := step.imageForResult(i); len(image) > 0 {
+				screenshotMessages = append(screenshotMessages, chatMessage{
+					Role: "user",
+					Content: []any{
+						chatTextPart{Type: "text", Text: "Screenshot returned by the tool. Inspect it to answer the question."},
+						chatImage(image),
+					},
+				})
+			}
 		}
+		body.Messages = append(body.Messages, screenshotMessages...)
 	}
 	// "low" rather than "none": the widest range of models accept it, and some cannot stop reasoning.
 	if lowReasoning {
@@ -107,6 +131,12 @@ func (chatCompletions) request(ctx context.Context, target endpoint, prompt Prom
 	return newJSONRequest(ctx, target.baseURL+"/chat/completions", body, headers)
 }
 
+func chatImage(image []byte) chatImagePart {
+	part := chatImagePart{Type: "image_url"}
+	part.ImageURL.URL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(image)
+	return part
+}
+
 func (chatCompletions) decode(body []byte, reply *turn) error {
 	var whole chatReply
 	if err := json.Unmarshal(body, &whole); err != nil {
@@ -122,7 +152,9 @@ func (chatCompletions) decode(body []byte, reply *turn) error {
 	if err := chatStop(choice.FinishReason); err != nil {
 		return err
 	}
-	reply.write(choice.Message.Content)
+	if text, ok := choice.Message.Content.(string); ok {
+		reply.write(text)
+	}
 	for i, piece := range choice.Message.ToolCalls {
 		chatPiece(reply.call(i), piece)
 	}
@@ -147,7 +179,9 @@ func (chatCompletions) event(data []byte, reply *turn) (bool, error) {
 		return false, nil
 	}
 	choice := chunk.Choices[0]
-	reply.write(choice.Delta.Content)
+	if text, ok := choice.Delta.Content.(string); ok {
+		reply.write(text)
+	}
 	for _, piece := range choice.Delta.ToolCalls {
 		chatPiece(reply.call(chatCallIndex(piece, reply)), piece)
 	}

@@ -10,4 +10,8 @@ func CurrentState() State {
 	return State{AccessibilityGranted: true, InputMonitoringGranted: true}
 }
 
+func RequestScreenCaptureAccess() bool {
+	return true
+}
+
 func OpenPreference(t Type) {}

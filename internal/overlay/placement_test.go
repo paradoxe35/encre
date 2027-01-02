@@ -34,6 +34,20 @@ func TestAnUnknownOrStrayFocusFallsBackToThePrimary(t *testing.T) {
 	}
 }
 
+func TestPrimaryDisplayBoundsReturnsThePrimaryBounds(t *testing.T) {
+	screens := twoScreens()
+	got, ok := primaryDisplayBounds(screens)
+	if !ok || got != screens[0].bounds {
+		t.Fatalf("primary bounds = %v, %t; want %v, true", got, ok, screens[0].bounds)
+	}
+}
+
+func TestPrimaryDisplayBoundsReportsNoDisplays(t *testing.T) {
+	if got, ok := primaryDisplayBounds(nil); ok || got != (image.Rectangle{}) {
+		t.Fatalf("primary bounds = %v, %t; want empty, false", got, ok)
+	}
+}
+
 func TestNoScreensYieldsAnEmptyArea(t *testing.T) {
 	if got := workareaFor(nil, image.Pt(0, 0), true); got != (image.Rectangle{}) {
 		t.Fatalf("no screens chose %v", got)

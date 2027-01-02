@@ -66,7 +66,7 @@ func TestEachProtocolSendsTheEarlierTurnsBeforeTheQuestion(t *testing.T) {
 func roles(messages []chatMessage) []string {
 	got := make([]string, len(messages))
 	for i, message := range messages {
-		got[i] = message.Role + ": " + message.Content
+		got[i] = message.Role + ": " + message.Content.(string)
 	}
 	return got
 }

@@ -121,6 +121,7 @@ Ask the AI without leaving what you're doing. The answer streams into a small ca
 - Follow up from the card's input, copy an answer with its button, and close it with `Esc` from any window
 - **Remembered messages**: Ask forgets by default. Set it to 2 to send the previous question and answer along with a new one, up to 100. The oldest drop out past about 24,000 characters, and Clear history in the History tab makes it forget
 - **Tools**: switch on "Let Ask look things up" and it can search the web, read a page, look things up on Wikipedia and check the weather, all free and with no API key. The card shows what it's looking up while it does
+- **Screenshots**: Let Ask capture your active display when requested. On Wayland, it captures the primary display because the active display cannot be identified.
 - **Card style**: Glass, Solid, Graphite, Midnight, Aurora, Paper or Terminal, in four text sizes
 
 Ask always knows your local date, time and operating system. Tools are off until you switch them on; then searches go to DuckDuckGo, Wikipedia and Open-Meteo, and pages are fetched by Encre itself, which never reads addresses on your own computer or network. Tools need a model that can call them, as most current models can; one that can't is simply asked without them.
@@ -168,7 +169,7 @@ Encre is a Go frontend (Fyne) over a Rust core that handles hotkeys, the clipboa
     <td align="center"><img src="assets/screenshots/hotkeys.png" width="400" alt="Hotkey settings"><br><sub>Hotkeys, each switchable</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/ask.png" width="400" alt="Ask settings"><br><sub>Ask: remembered messages, card style, text size</sub></td>
+    <td align="center"><img src="assets/screenshots/ask.png" width="400" alt="Ask settings"><br><sub>Ask: remembered messages, tools, screenshots, card style and text size</sub></td>
     <td align="center"><img src="assets/screenshots/speech.png" width="400" alt="Speech settings"><br><sub>Local speech models</sub></td>
   </tr>
   <tr>

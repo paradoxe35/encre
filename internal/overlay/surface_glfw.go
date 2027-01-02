@@ -102,6 +102,9 @@ type Spot struct {
 	workarea image.Rectangle
 }
 
+// Workarea is the selected display's usable area in desktop coordinates.
+func (s Spot) Workarea() image.Rectangle { return s.workarea }
+
 // FindSpot must run on the UI thread, before one of our windows takes the focus.
 func FindSpot() (Spot, bool) {
 	if !Supported() {
@@ -113,6 +116,19 @@ func FindSpot() (Spot, bool) {
 	}
 	focus, known := focusPoint()
 	return Spot{workarea: workareaFor(screens, focus, known)}, true
+}
+
+// PrimaryDisplayBounds returns the primary display bounds in desktop coordinates.
+// On Wayland, where the active display cannot be queried, screenshots use this display.
+func PrimaryDisplayBounds() (image.Rectangle, bool) {
+	return primaryDisplayBounds(attachedScreens())
+}
+
+func primaryDisplayBounds(screens []screen) (image.Rectangle, bool) {
+	if len(screens) == 0 {
+		return image.Rectangle{}, false
+	}
+	return screens[0].bounds, true
 }
 
 // Frame aligns a window's bottom with the indicator's, so a taller one grows upwards.

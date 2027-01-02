@@ -15,8 +15,9 @@ import (
 
 type Tool struct {
 	ai.Tool
-	Status func(args json.RawMessage) string
-	Run    func(ctx context.Context, args json.RawMessage) (string, error)
+	Status   func(args json.RawMessage) string
+	Run      func(ctx context.Context, args json.RawMessage) (string, error)
+	RunImage func(ctx context.Context, args json.RawMessage) (string, []byte, error)
 }
 
 func Set() []Tool {

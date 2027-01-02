@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 	"github.com/paradoxe35/encre/internal/config"
 	"github.com/paradoxe35/encre/internal/logger"
+	"github.com/paradoxe35/encre/internal/permissions"
 )
 
 // The status bar ellipsises what it cannot fit; its detail dialog reads the same text, so this only
@@ -16,6 +17,7 @@ const statusErrorLimit = 300
 
 // encryptAPIKey is swapped in tests to make encryption fail.
 var encryptAPIKey = config.EncryptAPIKey
+var requestScreenCaptureAccess = permissions.RequestScreenCaptureAccess
 
 type providerDraft struct {
 	name       string
@@ -40,6 +42,7 @@ func (w *MainWindow) saveSettings() {
 		w.reportSaveError("Error", err)
 		return
 	}
+	requestScreenshotAccess := !w.config.Operation(config.OpAsk).Screenshot && operations[config.OpAsk].Screenshot
 	speechKey, err := w.speechKeyDraft()
 	if err != nil {
 		w.reportSaveError("Error", fmt.Errorf("speech API key: %w", err))
@@ -87,14 +90,22 @@ func (w *MainWindow) saveSettings() {
 		return
 	}
 
+	screenCaptureGranted := true
+	if requestScreenshotAccess {
+		screenCaptureGranted = requestScreenCaptureAccess()
+	}
+
+	savedStatus := "Settings saved"
 	if actualStartOnLogin != startOnLogin {
 		w.startOnLoginBinding.Set(actualStartOnLogin)
-		w.statusBinding.Set(startOnLoginFailure(startOnLogin))
+		savedStatus = startOnLoginFailure(startOnLogin)
 		// The binding tells markDirty through Fyne's queue, after this returns.
 		fyne.Do(w.markClean)
-	} else {
-		w.statusBinding.Set("Settings saved")
 	}
+	if !screenCaptureGranted {
+		savedStatus += ", but screen-recording access is not granted"
+	}
+	w.statusBinding.Set(savedStatus)
 	w.markClean()
 	logger.Info("Settings saved")
 }

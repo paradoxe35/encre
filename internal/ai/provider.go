@@ -43,7 +43,16 @@ func (p Prompt) conversation(assistant string) []chatMessage {
 	if p.Context != "" {
 		text += "\n\n" + p.Context
 	}
-	return append(messages, chatMessage{Role: "user", Content: text})
+	last := chatMessage{Role: "user", Content: text}
+	return append(messages, last)
+}
+
+func messageText(message chatMessage) (string, error) {
+	text, ok := message.Content.(string)
+	if !ok {
+		return "", fmt.Errorf("unexpected non-text message in conversation")
+	}
+	return text, nil
 }
 
 type Provider interface {
