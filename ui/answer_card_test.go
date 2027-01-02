@@ -985,7 +985,7 @@ func TestTheArrowsMoveThroughAQuestionBeingWritten(t *testing.T) {
 
 	test.Type(card.input, "half a question")
 	press(card, fyne.KeyUp)
-	if card.Following() != "" || card.content.String() != "" {
+	if card.Following() != "earlier" || card.content.String() != "" {
 		t.Fatalf("up browsed away from a question being written: following %q", card.Following())
 	}
 }
@@ -1029,18 +1029,23 @@ func TestAFailedQuestionLeavesTheThreadWhereItWas(t *testing.T) {
 	}
 }
 
-func TestAReopenedCardStartsFresh(t *testing.T) {
+func TestAReopenedCardResumesTheLatestSavedThread(t *testing.T) {
 	card, _ := newCard(t)
+	withAsked(card, "asked", "answer")
+	if card.Following() != "asked" {
+		t.Fatalf("a card with saved history follows %q, want the latest exchange", card.Following())
+	}
 	update, _, _ := card.Open("q", "asked", func() {})
 	update("a", true)
 
 	card.Hide()
-	if card.Following() != "" {
-		t.Fatalf("a closed card still follows %q", card.Following())
+	if card.Following() != "asked" {
+		t.Fatalf("a closed card follows %q, want the latest saved exchange", card.Following())
 	}
 	card.Prompt()
-	if card.Following() != "" || card.content.String() != "" {
-		t.Fatalf("the reopened card follows %q and reads %q", card.Following(), card.content.String())
+	if card.Following() != "asked" || card.content.String() != "" {
+		t.Fatalf("the reopened card follows %q and reads %q, want saved context and a blank prompt",
+			card.Following(), card.content.String())
 	}
 }
 

@@ -131,9 +131,19 @@ func (c *AnswerCard) SetOnAsk(onAsk func(question string)) {
 	c.onAsk = onAsk
 }
 
-// SetHistory gives the asked questions, newest first, for the arrow keys to go through.
+// SetHistory gives the asked questions, newest first, for the arrow keys and memory.
 func (c *AnswerCard) SetHistory(asked func() []history.Entry) {
 	c.asked = asked
+	c.resumeLatest()
+}
+
+func (c *AnswerCard) resumeLatest() {
+	if c.asked == nil {
+		return
+	}
+	if asked := c.asked(); len(asked) > 0 {
+		c.follow(asked[0].ID)
+	}
 }
 
 // Following may be called from any goroutine.
@@ -189,6 +199,7 @@ func (c *AnswerCard) prompt() {
 	}
 	if !c.visible {
 		c.clear()
+		c.resumeLatest()
 	}
 	c.show()
 	c.focusInput()
@@ -406,7 +417,6 @@ func (c *AnswerCard) Hide() {
 		c.stop()
 	}
 	c.stop = nil
-	c.follow("")
 	c.selection.endDrag()
 	if c.onHide != nil {
 		c.onHide()
@@ -441,6 +451,7 @@ func (c *AnswerCard) HideForCapture() func() {
 			return
 		}
 		c.showWindow()
+		c.float()
 	}
 }
 
