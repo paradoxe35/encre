@@ -441,6 +441,7 @@ func (c *AnswerCard) HideForCapture() func() {
 			return
 		}
 		c.showWindow()
+		c.float()
 	}
 }
 
