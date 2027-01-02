@@ -426,6 +426,24 @@ func (c *AnswerCard) Hide() {
 	})
 }
 
+// HideForCapture hides the native window without ending the active answer.
+// Its restore function must run on the UI thread.
+func (c *AnswerCard) HideForCapture() func() {
+	if c.window == nil || !c.visible || !c.mapped {
+		return nil
+	}
+	session := c.session
+	c.window.Hide()
+	c.mapped = false
+
+	return func() {
+		if c.window == nil || c.session != session || !c.visible || c.mapped {
+			return
+		}
+		c.showWindow()
+	}
+}
+
 // done runs only if the fade finishes.
 func (c *AnswerCard) fadeTo(opacity float64, done func()) {
 	if c.fading != nil {

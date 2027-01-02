@@ -29,9 +29,9 @@ func (w *MainWindow) newAskEditor(ask config.OperationConfig) *askEditor {
 func (a *askEditor) items(w *MainWindow) []*widget.FormItem {
 	screenshotHint := "Capture the active display on request."
 	if runtime.GOOS == "darwin" {
-		screenshotHint += "; requires screen-recording permission"
+		screenshotHint = "macOS: Screen Recording access required."
 	} else if runtime.GOOS == "linux" {
-		screenshotHint += "; on Wayland, captures the primary display"
+		screenshotHint = "Wayland: captures the primary display."
 	}
 	return []*widget.FormItem{
 		{Text: "Remembered messages", Widget: a.memory, HintText: "1: the question only; 2: plus the last exchange"},
